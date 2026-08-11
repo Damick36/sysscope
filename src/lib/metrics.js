@@ -1,11 +1,10 @@
 'use strict';
-/*
- * metrics.js (main process) — reads real hardware telemetry via systeminformation.
- * Split into readFast (cheap sensors, poll often) and readSlow (expensive sensors
- * that spawn WMI/nvidia-smi processes — poll rarely). Both mutate a persistent
- * metrics object so the renderer always receives a full merged snapshot.
- */
+/* metrics.js (main process). readFast = cheap sensors; readSlow = expensive ones.
+   GPU is read via a lightweight direct nvidia-smi query (falls back to
+   si.graphics() only if nvidia-smi is absent), because si.graphics() on Windows
+   spawns nvidia-smi PLUS a heavy WMI/PowerShell sweep that spikes a CPU core. */
 const si = require('systeminformation');
+const { execFile } = require('child_process');
 
 const avg = (a) => (a && a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
 const num = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
@@ -34,23 +33,22 @@ function blank() {
   }
   return out;
 }
+function set(m, id, payload) { if (!m[id]) return; Object.assign(m[id], payload, { available: true }); }
+async function safe(fn) { try { return await fn(); } catch (e) { return null; } }
 
-function set(m, id, payload) {
-  if (!m[id]) return;
-  Object.assign(m[id], payload, { available: true });
-}
-
-async function safe(fn) {
-  try { return await fn(); } catch (e) { return null; }
+function execP(cmd, args, timeoutMs) {
+  return new Promise((resolve) => {
+    try {
+      execFile(cmd, args, { timeout: timeoutMs, windowsHide: true, maxBuffer: 1 << 20 }, (err, stdout) => resolve(err ? null : stdout));
+    } catch (e) { resolve(null); }
+  });
 }
 
 async function readFast(m) {
-  const [load, mem, net] = await Promise.all([
+  const [load, mem] = await Promise.all([
     safe(() => si.currentLoad()),
-    safe(() => si.mem()),
-    safe(() => si.networkStats())
+    safe(() => si.mem())
   ]);
-
   if (load) {
     if (num(load.currentLoad) !== null) set(m, 'cpu.load', { value: +load.currentLoad.toFixed(1) });
     if (Array.isArray(load.cpus) && load.cpus.length) set(m, 'cpu.cores', { values: load.cpus.map((c) => +(c.load || 0).toFixed(1)) });
@@ -61,29 +59,26 @@ async function readFast(m) {
     set(m, 'mem.used', { value: +usedGb.toFixed(2), max: Math.ceil(totalGb) });
     set(m, 'mem.load', { value: +((usedGb / totalGb) * 100).toFixed(1) });
   }
-  if (net && net.length) {
-    const p = net[0];
-    if (num(p.rx_sec) !== null) set(m, 'net.rx', { value: +(p.rx_sec * 8 / 1e6).toFixed(2) });
-    if (num(p.tx_sec) !== null) set(m, 'net.tx', { value: +(p.tx_sec * 8 / 1e6).toFixed(2) });
-  }
   return m;
 }
 
-async function readSlow(m) {
-  const [temp, speed, gfx] = await Promise.all([
-    safe(() => si.cpuTemperature()),
-    safe(() => si.cpuCurrentSpeed()),
-    safe(() => si.graphics())
-  ]);
-
-  if (temp) {
-    if (num(temp.main)) set(m, 'cpu.temp', { value: +temp.main.toFixed(1) });
-    if (Array.isArray(temp.cores) && temp.cores.some((x) => num(x))) set(m, 'cpu.coretemp', { values: temp.cores.map((x) => (num(x) ? +x.toFixed(1) : 0)) });
+// GPU: light-weight. Try direct nvidia-smi first; fall back to si.graphics once.
+let gpuMode = 'auto'; // 'auto' | 'nvsmi' | 'si'
+async function readGpu(m) {
+  if (gpuMode !== 'si') {
+    const out = await execP('nvidia-smi', ['--query-gpu=utilization.gpu,temperature.gpu,memory.used,memory.total', '--format=csv,noheader,nounits'], 4000);
+    if (out) {
+      gpuMode = 'nvsmi';
+      const parts = out.trim().split('\n')[0].split(',').map((x) => parseFloat(x.trim()));
+      const [util, temp, usedMb, totalMb] = parts;
+      if (isFinite(util)) set(m, 'gpu.load', { value: +util.toFixed(1) });
+      if (isFinite(temp)) set(m, 'gpu.temp', { value: +temp.toFixed(1) });
+      if (isFinite(usedMb)) set(m, 'gpu.vram', { value: +(usedMb / 1024).toFixed(2), max: isFinite(totalMb) ? Math.max(1, Math.ceil(totalMb / 1024)) : 12 });
+      return;
+    }
+    if (gpuMode === 'auto') gpuMode = 'si';
   }
-  if (speed && Array.isArray(speed.cores) && speed.cores.length) {
-    const maxGhz = Math.max(6, Math.ceil((speed.max || 5) + 0.5));
-    set(m, 'cpu.clock', { values: speed.cores.map((g) => +(+g).toFixed(2)), max: maxGhz });
-  }
+  const gfx = await safe(() => si.graphics());
   if (gfx && Array.isArray(gfx.controllers)) {
     const g = gfx.controllers.find((c) => num(c.utilizationGpu) !== null || num(c.temperatureGpu) !== null || num(c.memoryUsed) !== null);
     if (g) {
@@ -93,6 +88,29 @@ async function readSlow(m) {
       const totalMb = num(g.memoryTotal) || num(g.vram);
       if (usedMb !== null) { const total = totalMb ? totalMb / 1024 : 12; set(m, 'gpu.vram', { value: +(usedMb / 1024).toFixed(2), max: Math.max(1, Math.ceil(total)) }); }
     }
+  }
+}
+
+async function readSlow(m) {
+  const [temp, speed, net] = await Promise.all([
+    safe(() => si.cpuTemperature()),
+    safe(() => si.cpuCurrentSpeed()),
+    safe(() => si.networkStats())
+  ]);
+  await readGpu(m);
+
+  if (temp) {
+    if (num(temp.main)) set(m, 'cpu.temp', { value: +temp.main.toFixed(1) });
+    if (Array.isArray(temp.cores) && temp.cores.some((x) => num(x))) set(m, 'cpu.coretemp', { values: temp.cores.map((x) => (num(x) ? +x.toFixed(1) : 0)) });
+  }
+  if (speed && Array.isArray(speed.cores) && speed.cores.length) {
+    const maxGhz = Math.max(6, Math.ceil((speed.max || 5) + 0.5));
+    set(m, 'cpu.clock', { values: speed.cores.map((g) => +(+g).toFixed(2)), max: maxGhz });
+  }
+  if (net && net.length) {
+    const p = net[0];
+    if (num(p.rx_sec) !== null) set(m, 'net.rx', { value: +(p.rx_sec * 8 / 1e6).toFixed(2) });
+    if (num(p.tx_sec) !== null) set(m, 'net.tx', { value: +(p.tx_sec * 8 / 1e6).toFixed(2) });
   }
   return m;
 }

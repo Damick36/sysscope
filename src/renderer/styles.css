@@ -176,3 +176,6 @@ canvas { display: block; width: 100%; height: 100%; }
   .panel[data-w="2"] { grid-column: span 1; }
   .p-value { font-size: 20px; }
 }
+
+/* hide panel borders whenever the mouse is not over the app */
+body.mouse-out .screen { border-color: transparent; box-shadow: none; }

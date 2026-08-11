@@ -25,7 +25,7 @@ function fastPeriod() {
   const cfg = loadConfig();
   return Math.max(250, Math.min(5000, Number(cfg && cfg.intervalMs) || 1000));
 }
-function slowPeriod() { return Math.max(3000, fastPeriod() * 4); }
+function slowPeriod() { return Math.max(5000, fastPeriod() * 5); }
 
 async function fastTick() {
   if (fastBusy || !win || win.isDestroyed()) return;
@@ -106,6 +106,7 @@ function createWindow() {
 
 ipcMain.handle('config:get', () => loadConfig());
 ipcMain.handle('config:set', (_e, cfg) => { const ok = saveConfig(cfg); startLoop(); return ok; });
+ipcMain.handle('app:version', () => app.getVersion());
 
 app.whenReady().then(() => { attemptStartSensors(); createWindow(); initAutoUpdate(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

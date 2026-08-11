@@ -1,7 +1,7 @@
 {
   "name": "sysscope",
   "productName": "SYS///SCOPE",
-  "version": "1.0.2",
+  "version": "1.0.4",
   "description": "A configurable, old-school Windows Media Player style hardware monitor.",
   "author": "Admiral Damick",
   "license": "MIT",
@@ -23,12 +23,22 @@
   "build": {
     "appId": "com.admiraldamick.sysscope",
     "productName": "SYS SCOPE",
-    "files": ["src/**/*", "package.json"],
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
     "publish": [
-     { "provider": "github", "owner": "Damick36", "repo": "sysscope", "releaseType": "release" }
-   ],
+      {
+        "provider": "github",
+        "owner": "Damick36",
+        "repo": "sysscope"
+      }
+    ],
     "win": {
-      "target": ["nsis", "portable"]
+      "target": [
+        "nsis",
+        "portable"
+      ]
     },
     "portable": {
       "artifactName": "SYS-SCOPE-portable-${version}.exe"
@@ -37,7 +47,12 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     },
-    "mac": { "target": "dmg" },
-    "linux": { "target": "AppImage", "category": "Utility" }
+    "mac": {
+      "target": "dmg"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Utility"
+    }
   }
 }

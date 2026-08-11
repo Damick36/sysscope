@@ -81,6 +81,7 @@
     const bw = Math.max(1, (w - padX * 2 - gap * (n - 1)) / n);
     const floor = h - padBot, top = padTop, span = floor - top;
     const grad = barGradient(ctx, floor, top);
+    let moving = false;
     const showIdx = (mode === 'channels' && bw >= 10);
     if (showIdx) { ctx.font = `${Math.max(8, R_ish(bw)) | 0}px "Share Tech Mono", monospace`; ctx.textAlign = 'center'; }
 
@@ -88,6 +89,7 @@
       const t = src[i] || 0;
       rt.anim[i] += (t - rt.anim[i]) * 0.35;
       const v = rt.anim[i];
+      if (Math.abs(t - v) > 0.003) moving = true;
       const x = padX + i * (bw + gap);
       const bh = v * span;
       // segmented LED bar (no per-segment glow — keeps CPU cost low)
@@ -96,16 +98,17 @@
       for (let s = 0; s < lit; s++) { const sy = floor - (s + 1) * seg + sgap / 2; ctx.fillRect(x, sy, bw, seg - sgap); }
       // peak-hold cap (single glow)
       rt.peaks[i] = Math.max((rt.peaks[i] || 0) - 0.9, bh);
-      ctx.fillStyle = '#ffffff'; ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 8;
-      ctx.fillRect(x, floor - rt.peaks[i] - 3, bw, 3); ctx.shadowBlur = 0;
+      if (rt.peaks[i] > bh + 0.5) moving = true;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x, floor - rt.peaks[i] - 3, bw, 3);
       if (mode !== 'channels' && i === rt.lastHead) {
         ctx.strokeStyle = 'rgba(0,229,255,.9)'; ctx.lineWidth = 1.5;
-        ctx.shadowColor = '#00e5ff'; ctx.shadowBlur = 10;
-        ctx.strokeRect(x - 1, top - 3, bw + 2, span + 4); ctx.shadowBlur = 0;
+        ctx.strokeRect(x - 1, top - 3, bw + 2, span + 4);
       }
       if (showIdx) { ctx.fillStyle = 'rgba(150,165,205,.7)'; ctx.fillText(String(i), x + bw / 2, h - 5); }
     }
     if (showIdx) ctx.textAlign = 'start';
+    return moving;
   }
   function R_ish(bw) { return Math.min(10, Math.max(7, bw * 0.5)); }
 
@@ -114,34 +117,34 @@
     const src = mode === 'channels' ? (rt.targets || []) : (rt.buf || []);
     const n = src.length || 1;
     ensureLen(rt, 'anim', n);
+    let moving = false;
     const cx = w / 2, cy = h / 2 + 6, rIn = Math.min(w, h) * 0.15, maxLen = Math.min(w, h) * 0.30;
     const lw = Math.max(2, (2 * Math.PI * rIn / n) * 0.55);
     for (let i = 0; i < n; i++) {
       const t = src[i] || 0;
       rt.anim[i] += (t - rt.anim[i]) * 0.3;
       const v = rt.anim[i];
+      if (Math.abs(t - v) > 0.003) moving = true;
       const a = (i / n) * Math.PI * 2 - Math.PI / 2;
       const len = rIn * 0.25 + v * maxLen;
       const col = heatColor(v);
       const ca = Math.cos(a), sa = Math.sin(a);
       ctx.strokeStyle = col; ctx.lineWidth = lw;
-      ctx.shadowColor = col; ctx.shadowBlur = 8;
       ctx.beginPath();
       ctx.moveTo(cx + ca * rIn, cy + sa * rIn);
       ctx.lineTo(cx + ca * (rIn + len), cy + sa * (rIn + len));
       ctx.stroke();
       if (mode !== 'channels' && i === rt.lastHead) {
         ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = Math.max(2, lw * 0.7);
-        ctx.shadowColor = '#00e5ff'; ctx.shadowBlur = 14;
         ctx.beginPath();
         ctx.moveTo(cx + ca * rIn, cy + sa * rIn);
         ctx.lineTo(cx + ca * (rIn + maxLen), cy + sa * (rIn + maxLen));
         ctx.stroke();
       }
     }
-    ctx.shadowBlur = 0;
     ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(cx, cy, rIn - 3, 0, Math.PI * 2); ctx.stroke();
+    return moving;
   }
 
   function drawWave(ctx, w, h, panel, metric, rt) {
@@ -160,8 +163,8 @@
     ctx.fillStyle = fg; ctx.fill();
     ctx.beginPath();
     for (let k = 0; k < N; k++) { const x = (k / (N - 1)) * w; const y = base - ordered[k] * span; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
-    ctx.strokeStyle = '#b388ff'; ctx.lineWidth = 2; ctx.shadowColor = '#7c4dff'; ctx.shadowBlur = 12; ctx.stroke();
-    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#b388ff'; ctx.lineWidth = 2; ctx.stroke();
+    return false;
   }
 
   // ---------- lightning ----------
@@ -213,6 +216,7 @@
       ctx.globalAlpha = a; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = b.width; ctx.shadowBlur = 8; strokePath(ctx, b.pts);
     }
     ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+    return true;
   }
 
   // ---------- 3D pipes (smooth continuous "snake") ----------
@@ -331,6 +335,7 @@
       }
     }
     ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+    return true;
   }
 
   // ---------- gauge / dial ----------
@@ -343,6 +348,8 @@
     const now = performance.now();
     const target = rt.level || 0;
     rt._gv = rt._gv == null ? target : rt._gv + (target - rt._gv) * 0.18;
+    const settled = Math.abs(target - rt._gv) <= 0.002;
+    if (settled) rt._gv = target;
     const v = rt._gv;
     const cx = w / 2, cy = h * 0.52, R = Math.min(w, h) * 0.42;
     const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25, sweep = a1 - a0;
@@ -376,8 +383,8 @@
     ctx.beginPath(); ctx.arc(cx, cy, R, a0, a1); ctx.stroke();
     ctx.strokeStyle = 'rgba(255,40,60,.75)'; ctx.lineWidth = band;
     ctx.beginPath(); ctx.arc(cx, cy, R, a0 + sweep * 0.8, a1); ctx.stroke();
-    ctx.strokeStyle = col; ctx.lineWidth = band; ctx.shadowColor = col; ctx.shadowBlur = 14;
-    ctx.beginPath(); ctx.arc(cx, cy, R, a0, na); ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.strokeStyle = col; ctx.lineWidth = band;
+    ctx.beginPath(); ctx.arc(cx, cy, R, a0, na); ctx.stroke();
 
     const majors = 10;
     for (let i = 0; i <= majors; i++) {
@@ -401,8 +408,7 @@
     }
 
     ctx.strokeStyle = needleCol; ctx.lineWidth = Math.max(2, R * 0.045); ctx.lineCap = 'round';
-    ctx.shadowColor = needleGlow; ctx.shadowBlur = 10;
-    ctx.beginPath(); ctx.moveTo(cx - Math.cos(na) * R * 0.16, cy - Math.sin(na) * R * 0.16); ctx.lineTo(cx + Math.cos(na) * R * 0.84, cy + Math.sin(na) * R * 0.84); ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.beginPath(); ctx.moveTo(cx - Math.cos(na) * R * 0.16, cy - Math.sin(na) * R * 0.16); ctx.lineTo(cx + Math.cos(na) * R * 0.84, cy + Math.sin(na) * R * 0.84); ctx.stroke();
     const hg = ctx.createRadialGradient(cx - 2, cy - 2, 1, cx, cy, R * 0.14);
     hg.addColorStop(0, '#cfd8ff'); hg.addColorStop(1, '#1a2138');
     ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(cx, cy, R * 0.12, 0, Math.PI * 2); ctx.fill();
@@ -425,11 +431,11 @@
     const subTxt = shortUnit ? name : (name + ' \u00B7 ' + metric.unit);
     ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = valCol; ctx.font = `700 ${Math.max(13, R * 0.3) | 0}px "Orbitron", sans-serif`;
-    ctx.shadowColor = col; ctx.shadowBlur = 12;
-    ctx.fillText(bigTxt, cx, cy + R * 0.6); ctx.shadowBlur = 0;
+    ctx.fillText(bigTxt, cx, cy + R * 0.6);
     ctx.fillStyle = subCol; ctx.font = `700 ${Math.max(9, R * 0.15) | 0}px "Orbitron", sans-serif`;
     ctx.fillText(subTxt, cx, cy + R * 0.6 + Math.max(12, R * 0.24));
     ctx.textAlign = 'start';
+    return (!settled) || warning;
   }
 
   function drawUnavailable(ctx, w, h, label) {
@@ -442,7 +448,7 @@
 
   function draw(ctx, w, h, panel, metric, rt) {
     ctx.clearRect(0, 0, w, h);
-    if (!metric || !metric.available) return drawUnavailable(ctx, w, h, metric && metric.label);
+    if (!metric || !metric.available) { drawUnavailable(ctx, w, h, metric && metric.label); return false; }
     if (panel.viz === 'lightning') return drawLightning(ctx, w, h, panel, metric, rt);
     if (panel.viz === 'pipes') return drawPipes(ctx, w, h, panel, metric, rt);
     if (panel.viz === 'gauge') return drawGauge(ctx, w, h, panel, metric, rt);

@@ -216,7 +216,8 @@ function buildPanel(panel) {
 
   const ctx = canvas.getContext('2d');
   panelEls.set(panel.id, { root, screen, canvas, ctx, label, value, dims: { w: 0, h: 0 } });
-  runtimes.set(panel.id, Viz.makeRuntime());
+  const rt = Viz.makeRuntime(); rt._needsDraw = true;
+  runtimes.set(panel.id, rt);
 }
 
 function rebuildAll() {
@@ -231,7 +232,7 @@ function rebuildAll() {
 }
 
 function sizeCanvases() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
   for (const [, el] of panelEls) {
     const r = el.canvas.getBoundingClientRect();
     el.canvas.width = Math.max(1, Math.round(r.width * dpr));
@@ -239,6 +240,7 @@ function sizeCanvases() {
     el.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     el.dims = { w: r.width, h: r.height };
   }
+  for (const [, rt] of runtimes) rt._needsDraw = true;
 }
 
 function captureRects() {
@@ -439,13 +441,17 @@ function resetIdle() {
 }
 ['pointermove', 'pointerdown', 'wheel'].forEach((ev) => grid.addEventListener(ev, resetIdle, { passive: true }));
 
+// hide panel borders whenever the mouse is not over the app
+document.addEventListener('mouseout', (e) => { if (!e.relatedTarget) document.body.classList.add('mouse-out'); });
+document.addEventListener('mouseover', () => document.body.classList.remove('mouse-out'));
+
 // ===== loop =====
 function onData(snap) {
   snapshot = snap;
   for (const panel of config.panels) {
     const rt = runtimes.get(panel.id);
     const metric = snap.metrics[panel.metricId];
-    if (rt) Viz.ingest(rt, panel, metric);
+    if (rt) { Viz.ingest(rt, panel, metric); rt._needsDraw = true; }
     const el = panelEls.get(panel.id);
     if (el) {
       if (panel.viz === 'gauge') { el.label.innerHTML = ''; el.value.textContent = ''; }
@@ -467,8 +473,9 @@ function frame(ts) {
   for (const panel of config.panels) {
     const el = panelEls.get(panel.id);
     const rt = runtimes.get(panel.id);
-    if (!el || !rt) continue;
-    Viz.draw(el.ctx, el.dims.w, el.dims.h, panel, snapshot.metrics[panel.metricId], rt);
+    if (!el || !rt || !rt._needsDraw) continue;
+    const active = Viz.draw(el.ctx, el.dims.w, el.dims.h, panel, snapshot.metrics[panel.metricId], rt);
+    rt._needsDraw = !!active;
   }
 }
 
@@ -476,6 +483,7 @@ function frame(ts) {
   config = await loadConfig();
   intervalSel.value = String(config.intervalMs || 1000);
   document.getElementById('mode-tag').textContent = NATIVE ? 'LIVE HARDWARE' : 'SIMULATED DATA';
+  try { const ver = NATIVE ? await window.sysscope.getVersion() : null; if (ver) document.title = 'SYS///SCOPE  v' + ver; } catch (e) {}
   updateFreeBtn();
   rebuildAll();
   setTimeout(sizeCanvases, 250);

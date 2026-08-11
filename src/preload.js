@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld('sysscope', {
     return () => ipcRenderer.removeListener('telemetry', handler);
   },
   getConfig: () => ipcRenderer.invoke('config:get'),
-  setConfig: (cfg) => ipcRenderer.invoke('config:set', cfg)
+  setConfig: (cfg) => ipcRenderer.invoke('config:set', cfg),
+  getVersion: () => ipcRenderer.invoke('app:version')
 });
