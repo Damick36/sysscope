@@ -1,7 +1,7 @@
 {
   "name": "sysscope",
   "productName": "SYS///SCOPE",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A configurable, old-school Windows Media Player style hardware monitor.",
   "author": "Admiral Damick",
   "license": "MIT",
