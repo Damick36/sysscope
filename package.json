@@ -25,8 +25,8 @@
     "productName": "SYS SCOPE",
     "files": ["src/**/*", "package.json"],
     "publish": [
-      { "provider": "github", "owner": "Damick36", "repo": "sysscope" }
-    ],
+     { "provider": "github", "owner": "Damick36", "repo": "sysscope", "releaseType": "release" }
+   ],
     "win": {
       "target": ["nsis", "portable"]
     },
