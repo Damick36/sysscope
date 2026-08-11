@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SYS///SCOPE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --bg: #03030a;
+  --panel-top: #141b33;
+  --panel-bot: #070a16;
+  --ink: #cdd6f4;
+  --ink-dim: #6b7699;
+  --cyan: #00e5ff;
+  --line: #171f3b;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: radial-gradient(1200px 700px at 50% -10%, #0b1024 0%, transparent 60%), var(--bg);
+  color: var(--ink);
+  font-family: 'Share Tech Mono', Consolas, monospace;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 14px;
+  padding: 12px 18px;
+  background: linear-gradient(180deg, #0a0f22, #05070f);
+  border-bottom: 1px solid var(--line);
+  transition: opacity .4s ease, transform .4s ease;
+}
+.brand {
+  font-family: 'Orbitron', sans-serif; font-weight: 900; letter-spacing: 3px; font-size: 16px;
+  color: #eaf1ff; text-shadow: 0 0 12px rgba(0,229,255,.35);
+}
+.brand .accent { color: var(--cyan); }
+.mode {
+  font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+  color: var(--ink-dim); border: 1px solid var(--line); padding: 4px 8px; border-radius: 6px;
+}
+.spacer { flex: 1; }
+.ctl { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-dim); letter-spacing: 1px; }
+select, input[type=number] {
+  background: #0a0f22; color: var(--ink); border: 1px solid var(--line);
+  border-radius: 7px; padding: 7px 9px; font-family: inherit; font-size: 13px;
+}
+.btn {
+  background: linear-gradient(180deg, #1a233f, #0c1122);
+  color: var(--ink); border: 1px solid #2b3660; border-radius: 8px;
+  padding: 8px 14px; font-family: 'Orbitron', sans-serif; font-size: 12px; letter-spacing: 1px;
+  cursor: pointer; transition: border-color .15s, box-shadow .15s;
+}
+.btn:hover { border-color: var(--cyan); box-shadow: 0 0 12px rgba(0,229,255,.25); }
+.btn.primary { color: #001018; background: linear-gradient(180deg, #35e0ff, #00a9cc); border-color: #6ff0ff; }
+.btn.danger:hover { border-color: #ff5470; box-shadow: 0 0 12px rgba(255,84,112,.3); }
+
+#grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;
+  padding: 16px; max-width: 1200px; margin: 0 auto;
+}
+.panel { min-width: 0; }
+.panel[data-w="2"] { grid-column: span 2; }
+
+#grid.cluster {
+  grid-template-columns: 1fr 1.5fr 1.5fr 1fr;
+  grid-template-rows: repeat(3, 1fr);
+  height: calc(100vh - 56px);
+  max-width: 1200px;
+  gap: 10px;
+  padding: 10px;
+  overflow: hidden;
+}
+#grid.cluster .panel { height: 100%; min-height: 0; min-width: 0; }
+#grid.cluster .screen { height: 100%; }
+
+.topbar { transition: opacity .4s ease, transform .4s ease; }
+body.chrome-hidden .topbar { opacity: 0; transform: translateY(-100%); pointer-events: none; }
+body.chrome-hidden #grid.cluster .gear { opacity: 0; pointer-events: none; }
+body.chrome-hidden #grid.cluster .screen { border-color: transparent; box-shadow: none; }
+
+#grid.free {
+  position: relative;
+  height: calc(100vh - 56px);
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+#grid.free .panel { position: absolute; cursor: grab; user-select: none; }
+#grid.free .panel:active { cursor: grabbing; }
+#grid.free .screen {
+  height: 100%;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+#grid.free .screen::before,
+#grid.free .screen::after { display: none; }
+#grid.free .panel:hover .screen { outline: 1px dashed rgba(255, 255, 255, .18); }
+#grid.free .resize-handle {
+  position: absolute; right: 3px; bottom: 3px; width: 16px; height: 16px; z-index: 6;
+  cursor: nwse-resize; opacity: 0; transition: opacity .15s;
+  border-right: 2px solid rgba(180, 200, 255, .5);
+  border-bottom: 2px solid rgba(180, 200, 255, .5);
+}
+#grid.free .panel:hover .resize-handle { opacity: 1; }
+
+.screen {
+  position: relative; height: 230px; border-radius: 14px; overflow: hidden;
+  background: linear-gradient(180deg, #04060f, #01020a);
+  border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 10px 30px rgba(0,0,0,.55);
+  transition: border-color .4s ease, box-shadow .4s ease;
+}
+.screen::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(255,255,255,.028) 0 1px, transparent 1px 3px);
+  mix-blend-mode: overlay;
+}
+.screen::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2; border-radius: 14px;
+  box-shadow: inset 0 0 60px rgba(0,0,0,.7);
+}
+canvas { display: block; width: 100%; height: 100%; }
+
+.p-label {
+  position: absolute; top: 10px; left: 14px; z-index: 3;
+  font-family: 'Orbitron', sans-serif; font-weight: 700; letter-spacing: 2px; font-size: 12px;
+  color: #a9b6e6; text-shadow: 0 0 10px rgba(61,90,254,.5);
+  display: flex; align-items: center; gap: 8px;
+}
+.p-label .badge {
+  font-size: 8px; letter-spacing: 1px; color: #7f8ec2;
+  border: 1px solid #26305a; border-radius: 4px; padding: 2px 5px; font-family: 'Share Tech Mono', monospace;
+}
+.p-value {
+  position: absolute; top: 8px; right: 44px; z-index: 3;
+  font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 26px; color: #fff;
+  text-shadow: 0 0 16px rgba(0,229,255,.5);
+}
+.gear {
+  position: absolute; top: 10px; right: 10px; z-index: 4;
+  width: 26px; height: 26px; border-radius: 7px; cursor: pointer;
+  background: #0c1122; color: #9fb0e6; border: 1px solid #26305a; font-size: 13px; line-height: 1;
+  transition: opacity .35s ease, color .15s, border-color .15s;
+}
+.gear:hover { color: var(--cyan); border-color: var(--cyan); }
+
+.backdrop {
+  position: fixed; inset: 0; z-index: 50; display: none;
+  align-items: center; justify-content: center;
+  background: rgba(2,3,10,.72); backdrop-filter: blur(3px);
+}
+.backdrop.show { display: flex; }
+.modal {
+  width: min(440px, 92vw); border-radius: 14px; padding: 20px;
+  background: linear-gradient(180deg, var(--panel-top), var(--panel-bot));
+  border: 1px solid #26305a; box-shadow: 0 24px 70px rgba(0,0,0,.7);
+}
+.modal h3 {
+  font-family: 'Orbitron', sans-serif; letter-spacing: 3px; font-size: 14px; font-weight: 900;
+  color: #eaf1ff; margin-bottom: 16px;
+}
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; font-size: 12px; color: var(--ink-dim); letter-spacing: 1px; }
+.row select, .row input { flex: 1; max-width: 62%; }
+.row .inline { display: inline-flex; align-items: center; gap: 8px; flex: 1; max-width: 62%; justify-content: flex-end; }
+.row .inline .hint { font-size: 11px; color: var(--ink-dim); }
+.row .inline input { flex: 0 0 auto; max-width: none; }
+.row input[type=color] { width: 44px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #0a0f22; cursor: pointer; }
+.row input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--cyan); cursor: pointer; }
+.modal-actions { display: flex; align-items: center; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+
+@media (max-width: 760px) {
+  #grid.cluster { grid-template-columns: 1fr 1fr; grid-template-rows: none; grid-auto-rows: 150px; height: auto; overflow: visible; }
+  #grid.cluster .panel { grid-column: auto !important; grid-row: auto !important; }
+}
+@media (max-width: 720px) {
+  #grid { grid-template-columns: 1fr; }
+  .panel[data-w="2"] { grid-column: span 1; }
+  .p-value { font-size: 20px; }
+}
+
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">SYS<span class="accent">///</span>SCOPE</div>
+    <div class="mode" id="mode-tag">&mdash;</div>
+    <div class="spacer"></div>
+    <label class="ctl">
+      <span>Preset</span>
+      <select id="preset">
+        <option value="">Layout&hellip;</option>
+        <option value="default">Default grid</option>
+        <option value="cluster">Instrument cluster</option>
+      </select>
+    </label>
+    <label class="ctl">
+      <span>Refresh</span>
+      <select id="interval">
+        <option value="250">250 ms</option>
+        <option value="500">500 ms</option>
+        <option value="1000">1 s</option>
+        <option value="2000">2 s</option>
+      </select>
+    </label>
+    <button class="btn" id="free-toggle">&#128274; Free: off</button>
+    <button class="btn" id="add-panel">&#65291; Panel</button>
+  </header>
+
+  <main id="grid"></main>
+
+  <div class="backdrop" id="backdrop">
+    <div class="modal">
+      <h3>Panel</h3>
+      <label class="row"><span>Measurement</span><select id="m-metric"></select></label>
+      <label class="row"><span>Visualization</span><select id="m-viz"></select></label>
+      <label class="row" id="row-fill"><span>Fill mode</span><select id="m-fill"></select></label>
+      <label class="row" id="row-bars"><span id="bars-label">Bars</span><input type="number" id="m-bars" min="4" max="256" /></label>
+      <label class="row"><span>Width</span><select id="m-w"></select></label>
+      <label class="row" id="row-color"><span>Dial color</span><span class="inline"><input type="checkbox" id="m-color-auto" /><span class="hint">auto</span><input type="color" id="m-color" value="#00e5ff" /></span></label>
+      <label class="row" id="row-needle"><span>Needle</span><span class="inline"><input type="checkbox" id="m-needle-auto" /><span class="hint">auto</span><input type="color" id="m-needle" value="#eaf1ff" /></span></label>
+      <label class="row" id="row-backlight"><span>Backlight</span><span class="inline"><input type="checkbox" id="m-bl-on" /><input type="color" id="m-backlight" value="#3d5afe" /></span></label>
+      <label class="row" id="row-textcolor"><span>Numbers &amp; label</span><span class="inline"><input type="checkbox" id="m-text-auto" /><span class="hint">auto</span><input type="color" id="m-text" value="#cdd6f4" /></span></label>
+      <label class="row" id="row-warn"><span>Warning at %</span><input type="number" id="m-warn" min="0" max="100" /></label>
+      <div class="modal-actions">
+        <button class="btn danger" id="m-remove">Remove</button>
+        <div class="spacer"></div>
+        <button class="btn" id="m-applyall">Apply colors to all</button>
+        <button class="btn" id="m-cancel">Cancel</button>
+        <button class="btn primary" id="m-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+'use strict';
+/* viz.js — rendering engine (browser global `Viz`). */
+(function () {
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const avg = (a) => (a && a.length ? a.reduce((s, x) => s + x, 0) / a.length : 0);
+
+  function heatRGB(t) {
+    t = clamp(t, 0, 1);
+    let r, g, b;
+    if (t < 0.5) { const k = t / 0.5; r = Math.round(255 * k); g = Math.round(230 - 15 * k); b = Math.round(120 - 120 * k); }
+    else { const k = (t - 0.5) / 0.5; r = 255; g = Math.round(215 - 215 * k); b = Math.round(30 * k); }
+    return { r, g, b };
+  }
+  function heatColor(t) { const c = heatRGB(t); return `rgb(${c.r},${c.g},${c.b})`; }
+  function hexRGB(hex) {
+    if (!hex || typeof hex !== 'string') return null;
+    let m = hex.replace('#', '');
+    if (m.length === 3) m = m.split('').map((c) => c + c).join('');
+    if (m.length !== 6) return null;
+    const n = parseInt(m, 16);
+    if (isNaN(n)) return null;
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+
+  function resolveMode(panel, metric) {
+    if (panel.viz === 'wave') return 'history';
+    if (panel.fill === 'channels') return metric.kind === 'multi' ? 'channels' : 'history';
+    if (panel.fill === 'history') return 'history';
+    return metric.kind === 'multi' ? 'channels' : 'history';
+  }
+  function normalize(metric, raw) {
+    if (raw == null) return 0;
+    const span = (metric.max - metric.min) || 1;
+    return clamp((raw - metric.min) / span, 0, 1);
+  }
+  function makeRuntime() {
+    return { anim: [], peaks: [], buf: null, head: 0, lastHead: -1, mode: null };
+  }
+  function ensureLen(rt, key, n) {
+    if (!rt[key] || rt[key].length !== n) rt[key] = new Array(n).fill(0);
+  }
+
+  function ingest(rt, panel, metric) {
+    if (!metric) return;
+    if (panel.viz === 'lightning' || panel.viz === 'pipes' || panel.viz === 'gauge') {
+      const agg = metric.kind === 'multi' ? avg(metric.values) : metric.value;
+      rt.level = normalize(metric, agg);
+      rt.mode = 'field';
+      return;
+    }
+    const mode = resolveMode(panel, metric);
+    rt.mode = mode;
+    if (mode === 'channels') {
+      rt.targets = (metric.values || []).map((v) => normalize(metric, v));
+    } else {
+      const n = Math.max(4, panel.bars || 24);
+      if (!rt.buf || rt.buf.length !== n) { rt.buf = new Array(n).fill(0); rt.head = 0; }
+      const agg = metric.kind === 'multi' ? avg(metric.values) : metric.value;
+      rt.buf[rt.head] = normalize(metric, agg);
+      rt.lastHead = rt.head;
+      rt.head = (rt.head + 1) % n;
+    }
+  }
+
+  function barGradient(ctx, floor, top) {
+    const g = ctx.createLinearGradient(0, floor, 0, top);
+    g.addColorStop(0.0, '#00e676');
+    g.addColorStop(0.55, '#c6ff00');
+    g.addColorStop(0.8, '#ffab00');
+    g.addColorStop(1.0, '#ff1744');
+    return g;
+  }
+
+  function drawBars(ctx, w, h, panel, metric, rt) {
+    const mode = rt.mode || resolveMode(panel, metric);
+    const src = mode === 'channels' ? (rt.targets || []) : (rt.buf || []);
+    const n = src.length || 1;
+    ensureLen(rt, 'anim', n); ensureLen(rt, 'peaks', n);
+    const padX = 16, padTop = 30, padBot = 16;
+    const gap = n > 40 ? 1 : (n > 24 ? 2 : 4);
+    const bw = Math.max(1, (w - padX * 2 - gap * (n - 1)) / n);
+    const floor = h - padBot, top = padTop, span = floor - top;
+    const grad = barGradient(ctx, floor, top);
+    const showIdx = (mode === 'channels' && bw >= 10);
+    if (showIdx) { ctx.font = `${Math.max(8, R_ish(bw)) | 0}px "Share Tech Mono", monospace`; ctx.textAlign = 'center'; }
+
+    for (let i = 0; i < n; i++) {
+      const t = src[i] || 0;
+      rt.anim[i] += (t - rt.anim[i]) * 0.35;
+      const v = rt.anim[i];
+      const x = padX + i * (bw + gap);
+      const bh = v * span;
+      // segmented LED bar (no per-segment glow — keeps CPU cost low)
+      ctx.fillStyle = grad;
+      const seg = 6, sgap = 2, lit = Math.floor(bh / seg);
+      for (let s = 0; s < lit; s++) { const sy = floor - (s + 1) * seg + sgap / 2; ctx.fillRect(x, sy, bw, seg - sgap); }
+      // peak-hold cap (single glow)
+      rt.peaks[i] = Math.max((rt.peaks[i] || 0) - 0.9, bh);
+      ctx.fillStyle = '#ffffff'; ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 8;
+      ctx.fillRect(x, floor - rt.peaks[i] - 3, bw, 3); ctx.shadowBlur = 0;
+      if (mode !== 'channels' && i === rt.lastHead) {
+        ctx.strokeStyle = 'rgba(0,229,255,.9)'; ctx.lineWidth = 1.5;
+        ctx.shadowColor = '#00e5ff'; ctx.shadowBlur = 10;
+        ctx.strokeRect(x - 1, top - 3, bw + 2, span + 4); ctx.shadowBlur = 0;
+      }
+      if (showIdx) { ctx.fillStyle = 'rgba(150,165,205,.7)'; ctx.fillText(String(i), x + bw / 2, h - 5); }
+    }
+    if (showIdx) ctx.textAlign = 'start';
+  }
+  function R_ish(bw) { return Math.min(10, Math.max(7, bw * 0.5)); }
+
+  function drawRadial(ctx, w, h, panel, metric, rt) {
+    const mode = rt.mode || resolveMode(panel, metric);
+    const src = mode === 'channels' ? (rt.targets || []) : (rt.buf || []);
+    const n = src.length || 1;
+    ensureLen(rt, 'anim', n);
+    const cx = w / 2, cy = h / 2 + 6, rIn = Math.min(w, h) * 0.15, maxLen = Math.min(w, h) * 0.30;
+    const lw = Math.max(2, (2 * Math.PI * rIn / n) * 0.55);
+    for (let i = 0; i < n; i++) {
+      const t = src[i] || 0;
+      rt.anim[i] += (t - rt.anim[i]) * 0.3;
+      const v = rt.anim[i];
+      const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+      const len = rIn * 0.25 + v * maxLen;
+      const col = heatColor(v);
+      const ca = Math.cos(a), sa = Math.sin(a);
+      ctx.strokeStyle = col; ctx.lineWidth = lw;
+      ctx.shadowColor = col; ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(cx + ca * rIn, cy + sa * rIn);
+      ctx.lineTo(cx + ca * (rIn + len), cy + sa * (rIn + len));
+      ctx.stroke();
+      if (mode !== 'channels' && i === rt.lastHead) {
+        ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = Math.max(2, lw * 0.7);
+        ctx.shadowColor = '#00e5ff'; ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.moveTo(cx + ca * rIn, cy + sa * rIn);
+        ctx.lineTo(cx + ca * (rIn + maxLen), cy + sa * (rIn + maxLen));
+        ctx.stroke();
+      }
+    }
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(cx, cy, rIn - 3, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  function drawWave(ctx, w, h, panel, metric, rt) {
+    const buf = rt.buf || [];
+    const N = buf.length || 1;
+    const base = h - 12, topPad = 30, span = base - topPad;
+    const ordered = new Array(N);
+    for (let k = 0; k < N; k++) ordered[k] = buf[(rt.head + k) % N] || 0;
+    ctx.strokeStyle = 'rgba(124,77,255,.12)'; ctx.lineWidth = 1;
+    for (let gy = 0.25; gy < 1; gy += 0.25) { const y = base - gy * span; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(0, base);
+    for (let k = 0; k < N; k++) { const x = (k / (N - 1)) * w; ctx.lineTo(x, base - ordered[k] * span); }
+    ctx.lineTo(w, base); ctx.closePath();
+    const fg = ctx.createLinearGradient(0, topPad, 0, base);
+    fg.addColorStop(0, 'rgba(124,77,255,.5)'); fg.addColorStop(1, 'rgba(124,77,255,.02)');
+    ctx.fillStyle = fg; ctx.fill();
+    ctx.beginPath();
+    for (let k = 0; k < N; k++) { const x = (k / (N - 1)) * w; const y = base - ordered[k] * span; k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.strokeStyle = '#b388ff'; ctx.lineWidth = 2; ctx.shadowColor = '#7c4dff'; ctx.shadowBlur = 12; ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // ---------- lightning ----------
+  function jagged(x1, y1, x2, y2, depth, disp) {
+    let pts = [{ x: x1, y: y1 }, { x: x2, y: y2 }];
+    for (let d = 0; d < depth; d++) {
+      const np = [];
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        const nx = -(b.y - a.y), ny = (b.x - a.x);
+        const len = Math.hypot(nx, ny) || 1;
+        const off = (Math.random() - 0.5) * disp;
+        np.push(a, { x: mx + nx / len * off, y: my + ny / len * off });
+      }
+      np.push(pts[pts.length - 1]);
+      pts = np; disp *= 0.55;
+    }
+    return pts;
+  }
+  function strokePath(ctx, pts) { ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke(); }
+  function spawnBolt(rt, w, h, level, big) {
+    const cx = w / 2, cy = h / 2;
+    const ang = Math.random() * Math.PI * 2;
+    const reach = (0.32 + Math.random() * 0.16) * Math.min(w, h) * (big ? 1.25 : 1);
+    const pts = jagged(cx, cy, cx + Math.cos(ang) * reach, cy + Math.sin(ang) * reach, big ? 7 : 5, big ? 20 : 12);
+    rt.bolts.push({ pts, c: heatRGB(level), life: big ? 420 : 240, max: big ? 420 : 240, width: big ? 2.4 : 1.3 });
+  }
+  function drawLightning(ctx, w, h, panel, metric, rt) {
+    const now = performance.now();
+    const dt = rt._lt ? Math.min(80, now - rt._lt) : 16; rt._lt = now;
+    const level = rt.level || 0;
+    if (!rt.bolts) rt.bolts = [];
+    rt.spawnAcc = (rt.spawnAcc || 0) + dt * (0.003 + level * 0.05);
+    while (rt.spawnAcc > 1) { rt.spawnAcc -= 1; spawnBolt(rt, w, h, level, false); }
+    if (level > 0.7 && Math.random() < 0.03) spawnBolt(rt, w, h, level, true);
+    const c = heatRGB(level);
+    const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.min(w, h) * 0.55);
+    g.addColorStop(0, `rgba(${c.r},${c.g},${c.b},${0.08 + level * 0.22})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let i = rt.bolts.length - 1; i >= 0; i--) {
+      const b = rt.bolts[i]; b.life -= dt;
+      if (b.life <= 0) { rt.bolts.splice(i, 1); continue; }
+      const a = b.life / b.max;
+      ctx.globalAlpha = a * 0.5; ctx.strokeStyle = `rgb(${b.c.r},${b.c.g},${b.c.b})`;
+      ctx.lineWidth = b.width * 3; ctx.shadowColor = `rgb(${b.c.r},${b.c.g},${b.c.b})`; ctx.shadowBlur = 16; strokePath(ctx, b.pts);
+      ctx.globalAlpha = a; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = b.width; ctx.shadowBlur = 8; strokePath(ctx, b.pts);
+    }
+    ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  }
+
+  // ---------- 3D pipes (smooth continuous "snake") ----------
+  const KEY = (x, y, z) => x + ',' + y + ',' + z;
+  const PIPE_G = 9;
+  const PIPE_MAX = 240;
+  const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  function newPipeState() { return { occ: new Set(), body: [], dir: null, pending: null, headT: 0, tailT: 0, stuck: 0, G: PIPE_G }; }
+  function pipeSeed(p, level) {
+    p.occ.clear(); p.body.length = 0; p.dir = null; p.pending = null; p.headT = 0; p.tailT = 0; p.stuck = 0;
+    const h = (p.G / 2) | 0, cell = { x: h, y: h, z: h, col: heatRGB(level) };
+    p.body.push(cell); p.occ.add(KEY(cell.x, cell.y, cell.z));
+  }
+  function inBounds(p, x, y, z) { return x >= 0 && y >= 0 && z >= 0 && x < p.G && y < p.G && z < p.G; }
+  function openness(p, cell) {
+    let n = 0;
+    for (const d of DIRS) { const x = cell.x + d[0], y = cell.y + d[1], z = cell.z + d[2]; if (inBounds(p, x, y, z) && !p.occ.has(KEY(x, y, z))) n++; }
+    return n;
+  }
+  function pipeChoose(p, level) {
+    const head = p.body[p.body.length - 1];
+    const cand = [];
+    for (const d of DIRS) {
+      const x = head.x + d[0], y = head.y + d[1], z = head.z + d[2];
+      if (!inBounds(p, x, y, z)) continue;
+      const k = KEY(x, y, z);
+      if (p.occ.has(k)) continue;
+      cand.push({ x, y, z, d, k });
+    }
+    if (!cand.length) {
+      p.body.reverse();
+      const a = p.body[p.body.length - 1], b = p.body[p.body.length - 2];
+      p.dir = b ? [a.x - b.x, a.y - b.y, a.z - b.z] : null;
+      if (++p.stuck > 2) pipeSeed(p, level);
+      p.pending = null;
+      return;
+    }
+    p.stuck = 0;
+    let next = null;
+    if (p.dir) { const s = cand.find((o) => o.d[0] === p.dir[0] && o.d[1] === p.dir[1] && o.d[2] === p.dir[2]); if (s && Math.random() < 0.55) next = s; }
+    if (!next) { let best = -1; for (const o of cand) { const f = openness(p, o) + Math.random() * 0.5; if (f > best) { best = f; next = o; } } }
+    p.occ.add(next.k);
+    p.pending = { x: next.x, y: next.y, z: next.z, col: heatRGB(level), d: next.d };
+    p.dir = next.d;
+  }
+  function pipeUpdate(p, level, dt) {
+    if (!p.body.length) pipeSeed(p, level);
+    if (!p.pending) pipeChoose(p, level);
+    const spd = 0.8 + level * 7;
+    const adv = spd * dt / 1000;
+    p.headT += adv;
+    let guard = 24;
+    while (p.pending && p.headT >= 1 && guard-- > 0) {
+      p.body.push(p.pending); p.pending = null; p.headT -= 1;
+      pipeChoose(p, level);
+    }
+    if (!p.pending) p.headT = Math.min(p.headT, 0.999);
+    if (p.body.length >= PIPE_MAX) {
+      p.tailT += adv;
+      let g2 = 24;
+      while (p.body.length > 2 && p.tailT >= 1 && g2-- > 0) { const old = p.body.shift(); p.occ.delete(KEY(old.x, old.y, old.z)); p.tailT -= 1; }
+    } else { p.tailT = 0; }
+  }
+  function projPipe(cell, p, w, h, yaw, pitch, zoom) {
+    const G = p.G, c = (G - 1) / 2, S = (Math.min(w, h) / (G * 1.5)) * (zoom || 1);
+    const X = (cell.x - c) * S, Y = (cell.y - c) * S, Z = (cell.z - c) * S;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw); const x1 = X * cy - Z * sy, z1 = X * sy + Z * cy, y1 = Y;
+    const cp = Math.cos(pitch), sp = Math.sin(pitch); const y2 = y1 * cp - z1 * sp, z2 = y1 * sp + z1 * cp;
+    const camZ = S * G * 1.7, f = camZ * 1.15, scale = f / (f + z2 + camZ);
+    return { x: w / 2 + x1 * scale, y: h / 2 + y2 * scale, depth: z2, scale, R: S * 0.27 * scale };
+  }
+  function shadeStr(c, f) { return `rgb(${Math.min(255, c.r * f) | 0},${Math.min(255, c.g * f) | 0},${Math.min(255, c.b * f) | 0})`; }
+  function strokeSeg(ctx, A, B) { ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke(); }
+  function lerpCell(a, b, t) { return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t }; }
+  function drawPipes(ctx, w, h, panel, metric, rt) {
+    const now = performance.now();
+    const dt = rt._pt ? Math.min(80, now - rt._pt) : 16; rt._pt = now;
+    const level = rt.level || 0;
+    if (!rt.pipe) rt.pipe = newPipeState();
+    const p = rt.pipe;
+    pipeUpdate(p, level, dt);
+    const zoom = panel.zoom || 1;
+    const yaw = 0.6 + now * 0.0002, pitch = 0.5;
+    const body = p.body, L = body.length;
+    if (L < 1) return;
+    const pts = [], cols = [], node = [];
+    if (L >= 2 && p.tailT > 0) { pts.push(lerpCell(body[0], body[1], Math.min(p.tailT, 1))); cols.push(body[1].col); node.push(false); }
+    else { pts.push(body[0]); cols.push(body[0].col); node.push(true); }
+    for (let i = 1; i < L; i++) { pts.push(body[i]); cols.push(body[i].col); node.push(true); }
+    if (p.pending && p.headT > 0) { pts.push(lerpCell(body[L - 1], p.pending, Math.min(p.headT, 1))); cols.push(p.pending.col); node.push(false); }
+    const proj = pts.map((pt) => projPipe(pt, p, w, h, yaw, pitch, zoom));
+    const items = [];
+    for (let i = 0; i < proj.length - 1; i++) items.push({ t: 's', A: proj[i], B: proj[i + 1], c: cols[i + 1], depth: (proj[i].depth + proj[i + 1].depth) / 2 });
+    for (let i = 1; i < pts.length - 1; i++) {
+      if (!node[i]) continue;
+      const a = pts[i - 1], b = pts[i], c = pts[i + 1];
+      if (Math.sign(b.x - a.x) !== Math.sign(c.x - b.x) || Math.sign(b.y - a.y) !== Math.sign(c.y - b.y) || Math.sign(b.z - a.z) !== Math.sign(c.z - b.z)) items.push({ t: 'j', P: proj[i], c: cols[i], depth: proj[i].depth });
+    }
+    items.push({ t: 'h', P: proj[proj.length - 1], c: cols[cols.length - 1], depth: proj[proj.length - 1].depth - 1 });
+    items.sort((a, b) => b.depth - a.depth);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const it of items) {
+      if (it.t === 's') {
+        const wid = Math.max(2, it.A.R + it.B.R);
+        ctx.strokeStyle = shadeStr(it.c, 0.5); ctx.lineWidth = wid; strokeSeg(ctx, it.A, it.B);
+        ctx.strokeStyle = shadeStr(it.c, 1.0); ctx.lineWidth = wid * 0.62; strokeSeg(ctx, it.A, it.B);
+        ctx.strokeStyle = shadeStr(it.c, 1.75); ctx.lineWidth = wid * 0.2; strokeSeg(ctx, it.A, it.B);
+      } else {
+        const isHead = it.t === 'h';
+        const r = it.P.R * (isHead ? 1.35 : 1.12);
+        const g = ctx.createRadialGradient(it.P.x - r * 0.3, it.P.y - r * 0.3, r * 0.1, it.P.x, it.P.y, r);
+        const boost = isHead ? 1.25 : 1.0;
+        g.addColorStop(0, shadeStr(it.c, 1.8 * boost)); g.addColorStop(0.5, shadeStr(it.c, boost)); g.addColorStop(1, shadeStr(it.c, 0.45));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(it.P.x, it.P.y, r, 0, Math.PI * 2); ctx.fill();
+        if (isHead) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; ctx.stroke(); }
+      }
+    }
+    ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  }
+
+  // ---------- gauge / dial ----------
+  function fmtNum(v, unit) {
+    if (v == null) return '--';
+    const dec = (unit === 'GB' || unit === 'GHz' || unit === 'Mbps') ? 1 : 0;
+    return v.toFixed(dec);
+  }
+  function drawGauge(ctx, w, h, panel, metric, rt) {
+    const now = performance.now();
+    const target = rt.level || 0;
+    rt._gv = rt._gv == null ? target : rt._gv + (target - rt._gv) * 0.18;
+    const v = rt._gv;
+    const cx = w / 2, cy = h * 0.52, R = Math.min(w, h) * 0.42;
+    const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25, sweep = a1 - a0;
+    const na = a0 + v * sweep;
+    const small = R < 74;
+    const band = Math.max(4, R * 0.12);
+    const warn = (panel.warn != null ? panel.warn : 0.85);
+    const warning = v >= warn;
+    const pulse = 0.5 + 0.5 * Math.sin(now / 200);
+    const accent = hexRGB(panel.color);
+    const col = accent ? `rgb(${accent.r},${accent.g},${accent.b})` : heatColor(v);
+    const txt = hexRGB(panel.textColor);
+    const tickCol = txt ? `rgba(${txt.r},${txt.g},${txt.b},.8)` : 'rgba(180,195,230,.75)';
+    const valCol = txt ? `rgb(${txt.r},${txt.g},${txt.b})` : '#ffffff';
+    const subCol = txt ? `rgba(${txt.r},${txt.g},${txt.b},.92)` : 'rgba(205,216,248,.92)';
+    const nd = hexRGB(panel.needle);
+    const needleCol = nd ? `rgb(${nd.r},${nd.g},${nd.b})` : '#eaf1ff';
+    const needleGlow = nd ? needleCol : col;
+
+    const blCol = warning ? { r: 255, g: 45, b: 60 } : hexRGB(panel.backlight);
+    if (blCol) {
+      const a = warning ? (0.25 + 0.4 * pulse) : (0.16 + 0.24 * v);
+      const bg = ctx.createRadialGradient(cx, cy, R * 0.15, cx, cy, R * 1.5);
+      bg.addColorStop(0, `rgba(${blCol.r},${blCol.g},${blCol.b},${a})`);
+      bg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    }
+
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = band;
+    ctx.beginPath(); ctx.arc(cx, cy, R, a0, a1); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,40,60,.75)'; ctx.lineWidth = band;
+    ctx.beginPath(); ctx.arc(cx, cy, R, a0 + sweep * 0.8, a1); ctx.stroke();
+    ctx.strokeStyle = col; ctx.lineWidth = band; ctx.shadowColor = col; ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.arc(cx, cy, R, a0, na); ctx.stroke(); ctx.shadowBlur = 0;
+
+    const majors = 10;
+    for (let i = 0; i <= majors; i++) {
+      const a = a0 + (i / majors) * sweep;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      ctx.strokeStyle = 'rgba(200,215,255,.55)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx + ca * (R - R * 0.16), cy + sa * (R - R * 0.16)); ctx.lineTo(cx + ca * (R - R * 0.27), cy + sa * (R - R * 0.27)); ctx.stroke();
+      if (!small && i % 2 === 0) {
+        const val = metric.min + (i / majors) * (metric.max - metric.min);
+        ctx.fillStyle = tickCol; ctx.font = `${Math.max(8, R * 0.1) | 0}px "Share Tech Mono", monospace`;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(Math.round(val)), cx + ca * (R - R * 0.4), cy + sa * (R - R * 0.4));
+      }
+    }
+    const minors = majors * 5;
+    ctx.strokeStyle = 'rgba(150,165,205,.25)'; ctx.lineWidth = 1;
+    for (let i = 0; i <= minors; i++) {
+      if (i % 5 === 0) continue;
+      const a = a0 + (i / minors) * sweep, ca = Math.cos(a), sa = Math.sin(a);
+      ctx.beginPath(); ctx.moveTo(cx + ca * (R - R * 0.17), cy + sa * (R - R * 0.17)); ctx.lineTo(cx + ca * (R - R * 0.23), cy + sa * (R - R * 0.23)); ctx.stroke();
+    }
+
+    ctx.strokeStyle = needleCol; ctx.lineWidth = Math.max(2, R * 0.045); ctx.lineCap = 'round';
+    ctx.shadowColor = needleGlow; ctx.shadowBlur = 10;
+    ctx.beginPath(); ctx.moveTo(cx - Math.cos(na) * R * 0.16, cy - Math.sin(na) * R * 0.16); ctx.lineTo(cx + Math.cos(na) * R * 0.84, cy + Math.sin(na) * R * 0.84); ctx.stroke(); ctx.shadowBlur = 0;
+    const hg = ctx.createRadialGradient(cx - 2, cy - 2, 1, cx, cy, R * 0.14);
+    hg.addColorStop(0, '#cfd8ff'); hg.addColorStop(1, '#1a2138');
+    ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(cx, cy, R * 0.12, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 1; ctx.stroke();
+
+    if (warning) {
+      const ly = cy - R * 0.4, lr = Math.max(4, R * 0.09);
+      ctx.fillStyle = `rgba(255,70,80,${0.65 + 0.35 * pulse})`;
+      ctx.shadowColor = 'rgba(255,40,50,1)'; ctx.shadowBlur = 18 * (0.5 + 0.5 * pulse);
+      ctx.beginPath(); ctx.arc(cx, ly, lr, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+      ctx.fillStyle = '#33000a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `900 ${Math.max(8, lr * 1.3) | 0}px "Orbitron", sans-serif`;
+      ctx.fillText('!', cx, ly + 1); ctx.textBaseline = 'alphabetic';
+    }
+
+    const raw = metric.kind === 'multi' ? avg(metric.values) : metric.value;
+    const shortUnit = (metric.unit === '%' || metric.unit === '\u00B0C');
+    const bigTxt = fmtNum(raw, metric.unit) + (shortUnit ? metric.unit : '');
+    const name = metric.short || metric.label || '';
+    const subTxt = shortUnit ? name : (name + ' \u00B7 ' + metric.unit);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = valCol; ctx.font = `700 ${Math.max(13, R * 0.3) | 0}px "Orbitron", sans-serif`;
+    ctx.shadowColor = col; ctx.shadowBlur = 12;
+    ctx.fillText(bigTxt, cx, cy + R * 0.6); ctx.shadowBlur = 0;
+    ctx.fillStyle = subCol; ctx.font = `700 ${Math.max(9, R * 0.15) | 0}px "Orbitron", sans-serif`;
+    ctx.fillText(subTxt, cx, cy + R * 0.6 + Math.max(12, R * 0.24));
+    ctx.textAlign = 'start';
+  }
+
+  function drawUnavailable(ctx, w, h, label) {
+    ctx.fillStyle = 'rgba(255,255,255,.25)';
+    ctx.font = '12px "Share Tech Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText((label || 'metric') + ' \u2014 no sensor data', w / 2, h / 2);
+    ctx.textAlign = 'start';
+  }
+
+  function draw(ctx, w, h, panel, metric, rt) {
+    ctx.clearRect(0, 0, w, h);
+    if (!metric || !metric.available) return drawUnavailable(ctx, w, h, metric && metric.label);
+    if (panel.viz === 'lightning') return drawLightning(ctx, w, h, panel, metric, rt);
+    if (panel.viz === 'pipes') return drawPipes(ctx, w, h, panel, metric, rt);
+    if (panel.viz === 'gauge') return drawGauge(ctx, w, h, panel, metric, rt);
+    if (panel.viz === 'radial') return drawRadial(ctx, w, h, panel, metric, rt);
+    if (panel.viz === 'wave') return drawWave(ctx, w, h, panel, metric, rt);
+    return drawBars(ctx, w, h, panel, metric, rt);
+  }
+
+  window.Viz = { heatColor, resolveMode, makeRuntime, ingest, draw, avg, normalize };
+})();
+
+</script>
+  <script>
+'use strict';
+/* renderer.js — dashboard shell, config UI, data sources, loop. */
+
+const NATIVE = !!(window.sysscope && window.sysscope.isNative);
+
+const VIZ_OPTIONS = [
+  { id: 'bars', label: 'Spectrum bars' },
+  { id: 'radial', label: 'Radial analyzer' },
+  { id: 'wave', label: 'Scrolling wave' },
+  { id: 'lightning', label: 'Lightning' },
+  { id: 'pipes', label: '3D pipes' },
+  { id: 'gauge', label: 'Dial / gauge' }
+];
+const FILL_OPTIONS = [
+  { id: 'auto', label: 'Auto (channels if multi, scroll if single)' },
+  { id: 'channels', label: 'Channels (one bar per source)' },
+  { id: 'history', label: 'History (scroll through time)' }
+];
+
+const CONFIG_VERSION = 3;
+
+const DEFAULT_CONFIG = {
+  v: CONFIG_VERSION,
+  layout: 'grid',
+  intervalMs: 1000,
+  panels: [
+    { id: 'p1', metricId: 'cpu.cores', viz: 'bars',      fill: 'auto', bars: 24,  w: 2 },
+    { id: 'p2', metricId: 'gpu.load',  viz: 'pipes',     fill: 'auto', bars: 24,  w: 2 },
+    { id: 'p3', metricId: 'cpu.temp',  viz: 'lightning', fill: 'auto', bars: 24,  w: 1 },
+    { id: 'p4', metricId: 'mem.load',  viz: 'radial',    fill: 'auto', bars: 64,  w: 1 },
+    { id: 'p5', metricId: 'mem.used',  viz: 'wave',      fill: 'auto', bars: 120, w: 2 }
+  ]
+};
+
+const CLUSTER_CONFIG = {
+  v: CONFIG_VERSION,
+  layout: 'cluster',
+  intervalMs: 1000,
+  panels: [
+    { id: 'cl-cpu',   metricId: 'cpu.load', viz: 'gauge', pos: { col: 2, row: 1, rowSpan: 2 } },
+    { id: 'cl-gpu',   metricId: 'gpu.load', viz: 'gauge', pos: { col: 3, row: 1, rowSpan: 2 } },
+    { id: 'cl-ram',   metricId: 'mem.load', viz: 'gauge', pos: { col: 1, row: 1 } },
+    { id: 'cl-ctemp', metricId: 'cpu.temp', viz: 'gauge', pos: { col: 1, row: 2 } },
+    { id: 'cl-vram',  metricId: 'gpu.vram', viz: 'gauge', pos: { col: 4, row: 1 } },
+    { id: 'cl-gtemp', metricId: 'gpu.temp', viz: 'gauge', pos: { col: 4, row: 2 } },
+    { id: 'cl-rx',    metricId: 'net.rx',   viz: 'gauge', pos: { col: 1, row: 3, colSpan: 2 } },
+    { id: 'cl-tx',    metricId: 'net.tx',   viz: 'gauge', pos: { col: 3, row: 3, colSpan: 2 } }
+  ]
+};
+
+const PRESETS = { default: DEFAULT_CONFIG, cluster: CLUSTER_CONFIG };
+
+const memStore = {};
+function safeStorageGet(k) { try { return localStorage.getItem(k); } catch { return memStore[k] || null; } }
+function safeStorageSet(k, v) { try { localStorage.setItem(k, v); } catch { memStore[k] = v; } }
+
+let config = null;
+let snapshot = { t: 0, metrics: {} };
+const panelEls = new Map();
+const runtimes = new Map();
+let maxZ = 0;
+
+// ===== data sources =====
+const SIM_DESC = {
+  'cpu.load':     { label: 'CPU Load',       short: 'CPU',      unit: '%',   kind: 'single', min: 0,  max: 100 },
+  'cpu.cores':    { label: 'CPU Cores',      short: 'CPU',      unit: '%',   kind: 'multi',  min: 0,  max: 100 },
+  'cpu.temp':     { label: 'CPU Temp',       short: 'CPU TEMP', unit: '\u00B0C',  kind: 'single', min: 25, max: 95  },
+  'cpu.coretemp': { label: 'CPU Core Temps', short: 'CPU TEMP', unit: '\u00B0C',  kind: 'multi',  min: 25, max: 95  },
+  'cpu.clock':    { label: 'CPU Clock',      short: 'CLOCK',    unit: 'GHz', kind: 'multi',  min: 0,  max: 5.5 },
+  'mem.load':     { label: 'Memory Used',    short: 'RAM',      unit: '%',   kind: 'single', min: 0,  max: 100 },
+  'mem.used':     { label: 'Memory',         short: 'RAM',      unit: 'GB',  kind: 'single', min: 0,  max: 32  },
+  'gpu.load':     { label: 'GPU Load',       short: 'GPU',      unit: '%',   kind: 'single', min: 0,  max: 100 },
+  'gpu.temp':     { label: 'GPU Temp',       short: 'GPU TEMP', unit: '\u00B0C',  kind: 'single', min: 25, max: 95  },
+  'gpu.vram':     { label: 'GPU VRAM',       short: 'VRAM',     unit: 'GB',  kind: 'single', min: 0,  max: 12  },
+  'net.rx':       { label: 'Net Down',       short: 'NET \u2193',    unit: 'Mbps', kind: 'single', min: 0, max: 1000 },
+  'net.tx':       { label: 'Net Up',         short: 'NET \u2191',    unit: 'Mbps', kind: 'single', min: 0, max: 1000 }
+};
+
+function makeSim() {
+  const N = 16;
+  let cores = Array.from({ length: N }, () => 0.15 + Math.random() * 0.1);
+  let cpuTemp = 45, gpuLoad = 0.25, gpuTemp = 42, mem = 11, rx = 0.05, tx = 0.03;
+  const walk = (v, step, spike) => { if (Math.random() < spike) v += (Math.random() - 0.2) * 0.6; v += (Math.random() - 0.5) * step; return Math.max(0.02, Math.min(1, v)); };
+  const lp = (c, t, k) => c + (t - c) * k;
+  let timer = null;
+  function tick(cb) {
+    cores = cores.map((c) => walk(c, 0.1, 0.03));
+    const load = cores.reduce((a, b) => a + b, 0) / N;
+    cpuTemp = lp(cpuTemp, 35 + load * 53, 0.06);
+    gpuLoad = walk(gpuLoad, 0.06, 0.02);
+    gpuTemp = lp(gpuTemp, 34 + gpuLoad * 52, 0.05);
+    mem = Math.max(4, Math.min(31, mem + (Math.random() - 0.5) * 0.25));
+    rx = walk(rx, 0.05, 0.05); tx = walk(tx, 0.04, 0.04);
+    const vram = 1.2 + gpuLoad * 10;
+    const D = (id, extra) => Object.assign({}, SIM_DESC[id], { available: true }, extra);
+    cb({
+      t: Date.now(),
+      metrics: {
+        'cpu.load':     D('cpu.load',     { value: +(load * 100).toFixed(1) }),
+        'cpu.cores':    D('cpu.cores',    { values: cores.map((c) => +(c * 100).toFixed(1)) }),
+        'cpu.temp':     D('cpu.temp',     { value: +cpuTemp.toFixed(1) }),
+        'cpu.coretemp': D('cpu.coretemp', { values: cores.map((c) => +(35 + c * 50).toFixed(1)) }),
+        'cpu.clock':    D('cpu.clock',    { values: cores.map((c) => +(1.2 + c * 4).toFixed(2)) }),
+        'mem.load':     D('mem.load',     { value: +((mem / 32) * 100).toFixed(1) }),
+        'mem.used':     D('mem.used',     { value: +mem.toFixed(2) }),
+        'gpu.load':     D('gpu.load',     { value: +(gpuLoad * 100).toFixed(1) }),
+        'gpu.temp':     D('gpu.temp',     { value: +gpuTemp.toFixed(1) }),
+        'gpu.vram':     D('gpu.vram',     { value: +vram.toFixed(2) }),
+        'net.rx':       D('net.rx',       { value: +(rx * 1000).toFixed(1) }),
+        'net.tx':       D('net.tx',       { value: +(tx * 1000).toFixed(1) })
+      }
+    });
+  }
+  return {
+    native: false,
+    start(cb, ms) { this.stop(); tick(cb); timer = setInterval(() => tick(cb), ms); },
+    stop() { if (timer) clearInterval(timer); timer = null; },
+    setInterval(cb, ms) { this.start(cb, ms); }
+  };
+}
+const sim = NATIVE ? null : makeSim();
+
+// ===== config =====
+async function loadConfig() {
+  if (NATIVE) {
+    const c = await window.sysscope.getConfig();
+    if (c && c.panels && c.v === CONFIG_VERSION) return c;
+    return structuredClone(DEFAULT_CONFIG);
+  }
+  const raw = safeStorageGet('sysscope.config');
+  if (raw) { try { const c = JSON.parse(raw); if (c && c.panels && c.v === CONFIG_VERSION) return c; } catch {} }
+  return structuredClone(CLUSTER_CONFIG);
+}
+async function persistConfig() {
+  config.v = CONFIG_VERSION;
+  if (NATIVE) { await window.sysscope.setConfig(config); }
+  else { safeStorageSet('sysscope.config', JSON.stringify(config)); }
+}
+let _persistTimer = null;
+function schedulePersist() { clearTimeout(_persistTimer); _persistTimer = setTimeout(persistConfig, 400); }
+
+async function applyPreset(name) {
+  const preset = PRESETS[name];
+  if (!preset) return;
+  config = JSON.parse(JSON.stringify(preset));
+  config.intervalMs = parseInt(intervalSel.value, 10) || config.intervalMs;
+  await persistConfig();
+  rebuildAll();
+}
+function uid() { return 'p' + Math.random().toString(36).slice(2, 8); }
+
+// ===== DOM =====
+const grid = document.getElementById('grid');
+
+function metricHeadline(metric) {
+  if (!metric || !metric.available) return '--';
+  const v = metric.kind === 'multi' ? Viz.avg(metric.values) : metric.value;
+  if (v == null) return '--';
+  const dec = (metric.unit === 'GB' || metric.unit === 'GHz') ? 1 : 0;
+  return v.toFixed(dec) + metric.unit;
+}
+function modeBadge(panel, metric) {
+  if (!metric) return '';
+  if (panel.viz === 'wave') return 'WAVE';
+  if (panel.viz === 'lightning') return 'ARC';
+  if (panel.viz === 'pipes') return '3D';
+  return Viz.resolveMode(panel, metric) === 'channels' ? 'CHANNELS' : 'SCROLL';
+}
+
+function buildPanel(panel) {
+  const root = document.createElement('div');
+  root.className = 'panel';
+  root.dataset.w = panel.w || 1;
+  if (config.free) {
+    if (!panel.rect) panel.rect = { x: 24, y: 24, w: 340, h: 230 };
+    if (!panel.z) panel.z = ++maxZ;
+    root.style.position = 'absolute';
+    root.style.left = panel.rect.x + 'px';
+    root.style.top = panel.rect.y + 'px';
+    root.style.width = panel.rect.w + 'px';
+    root.style.height = panel.rect.h + 'px';
+    root.style.zIndex = String(panel.z);
+  } else if (config.layout === 'cluster' && panel.pos) {
+    root.style.gridColumn = panel.pos.colSpan ? `${panel.pos.col} / span ${panel.pos.colSpan}` : String(panel.pos.col);
+    root.style.gridRow = panel.pos.rowSpan ? `${panel.pos.row} / span ${panel.pos.rowSpan}` : String(panel.pos.row);
+  }
+
+  const screen = document.createElement('div');
+  screen.className = 'screen';
+  const label = document.createElement('div');
+  label.className = 'p-label';
+  const value = document.createElement('div');
+  value.className = 'p-value';
+  const gear = document.createElement('button');
+  gear.className = 'gear'; gear.title = 'Panel settings'; gear.textContent = '\u2699';
+  gear.addEventListener('click', () => openModal(panel.id));
+
+  const canvas = document.createElement('canvas');
+  canvas.addEventListener('wheel', (e) => {
+    if (panel.viz !== 'pipes') return;
+    e.preventDefault();
+    const z = (panel.zoom || 1) * (e.deltaY < 0 ? 1.1 : 1 / 1.1);
+    panel.zoom = Math.max(0.4, Math.min(3.5, z));
+    schedulePersist();
+  }, { passive: false });
+
+  screen.append(label, value, gear, canvas);
+  if (config.free) {
+    const handle = document.createElement('div');
+    handle.className = 'resize-handle';
+    screen.append(handle);
+    makeInteractive(root, panel, gear, handle);
+  }
+  root.append(screen);
+  grid.append(root);
+
+  const ctx = canvas.getContext('2d');
+  panelEls.set(panel.id, { root, screen, canvas, ctx, label, value, dims: { w: 0, h: 0 } });
+  runtimes.set(panel.id, Viz.makeRuntime());
+}
+
+function rebuildAll() {
+  grid.innerHTML = '';
+  panelEls.clear();
+  runtimes.clear();
+  grid.className = config.free ? 'free' : (config.layout === 'cluster' ? 'cluster' : '');
+  maxZ = config.panels.reduce((m, p) => Math.max(m, p.z || 0), 0);
+  config.panels.forEach(buildPanel);
+  sizeCanvases();
+  resetIdle();
+}
+
+function sizeCanvases() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  for (const [, el] of panelEls) {
+    const r = el.canvas.getBoundingClientRect();
+    el.canvas.width = Math.max(1, Math.round(r.width * dpr));
+    el.canvas.height = Math.max(1, Math.round(r.height * dpr));
+    el.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    el.dims = { w: r.width, h: r.height };
+  }
+}
+
+function captureRects() {
+  const c = grid.getBoundingClientRect();
+  for (const panel of config.panels) {
+    const el = panelEls.get(panel.id);
+    if (!el) continue;
+    const r = el.root.getBoundingClientRect();
+    panel.rect = { x: Math.round(r.left - c.left), y: Math.round(r.top - c.top), w: Math.round(r.width), h: Math.round(r.height) };
+  }
+}
+
+function makeInteractive(root, panel, gear, handle) {
+  let start = null;
+  function begin(e, mode) {
+    start = { mode, mx: e.clientX, my: e.clientY, x: panel.rect.x, y: panel.rect.y, w: panel.rect.w, h: panel.rect.h };
+    panel.z = ++maxZ; root.style.zIndex = String(panel.z);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    e.preventDefault();
+  }
+  function move(e) {
+    if (!start) return;
+    const dx = e.clientX - start.mx, dy = e.clientY - start.my;
+    const cw = grid.clientWidth, ch = grid.clientHeight;
+    if (start.mode === 'move') {
+      panel.rect.x = Math.max(0, Math.min(cw - 24, start.x + dx));
+      panel.rect.y = Math.max(0, Math.min(ch - 24, start.y + dy));
+      root.style.left = panel.rect.x + 'px'; root.style.top = panel.rect.y + 'px';
+    } else {
+      panel.rect.w = Math.max(90, start.w + dx);
+      panel.rect.h = Math.max(90, start.h + dy);
+      root.style.width = panel.rect.w + 'px'; root.style.height = panel.rect.h + 'px';
+      sizeCanvases();
+    }
+  }
+  function end() {
+    start = null;
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', end);
+    sizeCanvases(); schedulePersist();
+  }
+  root.addEventListener('pointerdown', (e) => {
+    if (e.target === gear || gear.contains(e.target) || e.target === handle) return;
+    begin(e, 'move');
+  });
+  handle.addEventListener('pointerdown', (e) => { e.stopPropagation(); begin(e, 'resize'); });
+}
+
+function updateFreeBtn() {
+  const b = document.getElementById('free-toggle');
+  if (!b) return;
+  b.textContent = config.free ? '\uD83D\uDD13 Free: on' : '\uD83D\uDD12 Free: off';
+  b.classList.toggle('primary', !!config.free);
+}
+
+// ===== modal =====
+const backdrop = document.getElementById('backdrop');
+let editingId = null;
+
+function opt(sel, list, cur) {
+  sel.innerHTML = '';
+  for (const it of list) {
+    const o = document.createElement('option');
+    o.value = it.value; o.textContent = it.text;
+    if (it.disabled) o.disabled = true;
+    if (it.value === cur) o.selected = true;
+    sel.append(o);
+  }
+}
+function metricOptions() {
+  const entries = Object.entries(snapshot.metrics);
+  const list = entries.map(([id, m]) => ({ value: id, text: `${m.label} (${m.unit}${m.kind === 'multi' ? ', multi' : ''})${m.available ? '' : ' \u2014 no data'}` }));
+  return list.length ? list : Object.entries(SIM_DESC).map(([id, m]) => ({ value: id, text: m.label }));
+}
+function openModal(id) {
+  editingId = id;
+  const panel = config.panels.find((p) => p.id === id);
+  if (!panel) return;
+  opt(document.getElementById('m-metric'), metricOptions(), panel.metricId);
+  opt(document.getElementById('m-viz'), VIZ_OPTIONS.map((v) => ({ value: v.id, text: v.label })), panel.viz);
+  opt(document.getElementById('m-fill'), FILL_OPTIONS.map((v) => ({ value: v.id, text: v.label })), panel.fill);
+  opt(document.getElementById('m-w'), [{ value: '1', text: '1\u00D7 width' }, { value: '2', text: '2\u00D7 width' }], String(panel.w || 1));
+  document.getElementById('m-bars').value = panel.bars || 24;
+  document.getElementById('m-color-auto').checked = !panel.color;
+  document.getElementById('m-color').value = panel.color || '#00e5ff';
+  document.getElementById('m-needle-auto').checked = !panel.needle;
+  document.getElementById('m-needle').value = panel.needle || '#eaf1ff';
+  document.getElementById('m-bl-on').checked = !!panel.backlight;
+  document.getElementById('m-backlight').value = panel.backlight || '#3d5afe';
+  document.getElementById('m-text-auto').checked = !panel.textColor;
+  document.getElementById('m-text').value = panel.textColor || '#cdd6f4';
+  document.getElementById('m-warn').value = Math.round((panel.warn != null ? panel.warn : 0.85) * 100);
+  syncModalDynamic();
+  backdrop.classList.add('show');
+}
+function syncModalDynamic() {
+  const viz = document.getElementById('m-viz').value;
+  const hasFill = (viz === 'bars' || viz === 'radial');
+  const hasCount = (viz === 'bars' || viz === 'radial' || viz === 'wave');
+  const isGauge = (viz === 'gauge');
+  document.getElementById('row-fill').style.display = hasFill ? '' : 'none';
+  document.getElementById('row-bars').style.display = hasCount ? '' : 'none';
+  document.getElementById('bars-label').textContent = viz === 'radial' ? 'Segments' : (viz === 'wave' ? 'History points' : 'Bars');
+  document.getElementById('row-color').style.display = isGauge ? '' : 'none';
+  document.getElementById('row-needle').style.display = isGauge ? '' : 'none';
+  document.getElementById('row-backlight').style.display = isGauge ? '' : 'none';
+  document.getElementById('row-textcolor').style.display = isGauge ? '' : 'none';
+  document.getElementById('row-warn').style.display = isGauge ? '' : 'none';
+}
+function closeModal() { backdrop.classList.remove('show'); editingId = null; }
+
+document.getElementById('m-viz').addEventListener('change', syncModalDynamic);
+document.getElementById('m-cancel').addEventListener('click', closeModal);
+backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(); });
+
+document.getElementById('m-save').addEventListener('click', async () => {
+  const panel = config.panels.find((p) => p.id === editingId);
+  if (!panel) return closeModal();
+  panel.metricId = document.getElementById('m-metric').value;
+  panel.viz = document.getElementById('m-viz').value;
+  panel.fill = document.getElementById('m-fill').value;
+  panel.w = parseInt(document.getElementById('m-w').value, 10) || 1;
+  panel.bars = Math.max(4, Math.min(256, parseInt(document.getElementById('m-bars').value, 10) || 24));
+  panel.color = document.getElementById('m-color-auto').checked ? null : document.getElementById('m-color').value;
+  panel.needle = document.getElementById('m-needle-auto').checked ? null : document.getElementById('m-needle').value;
+  panel.backlight = document.getElementById('m-bl-on').checked ? document.getElementById('m-backlight').value : null;
+  panel.textColor = document.getElementById('m-text-auto').checked ? null : document.getElementById('m-text').value;
+  const warnPct = parseInt(document.getElementById('m-warn').value, 10);
+  panel.warn = isNaN(warnPct) ? 0.85 : Math.max(0, Math.min(1, warnPct / 100));
+  await persistConfig();
+  rebuildAll();
+  closeModal();
+});
+
+function readAppearance() {
+  const warnPct = parseInt(document.getElementById('m-warn').value, 10);
+  return {
+    color: document.getElementById('m-color-auto').checked ? null : document.getElementById('m-color').value,
+    needle: document.getElementById('m-needle-auto').checked ? null : document.getElementById('m-needle').value,
+    backlight: document.getElementById('m-bl-on').checked ? document.getElementById('m-backlight').value : null,
+    textColor: document.getElementById('m-text-auto').checked ? null : document.getElementById('m-text').value,
+    warn: isNaN(warnPct) ? 0.85 : Math.max(0, Math.min(1, warnPct / 100))
+  };
+}
+document.getElementById('m-applyall').addEventListener('click', async () => {
+  const a = readAppearance();
+  for (const p of config.panels) { p.color = a.color; p.needle = a.needle; p.backlight = a.backlight; p.textColor = a.textColor; p.warn = a.warn; }
+  await persistConfig();
+  rebuildAll();
+  closeModal();
+});
+
+document.getElementById('m-remove').addEventListener('click', async () => {
+  config.panels = config.panels.filter((p) => p.id !== editingId);
+  await persistConfig();
+  rebuildAll();
+  closeModal();
+});
+
+document.getElementById('add-panel').addEventListener('click', async () => {
+  config.panels.push({ id: uid(), metricId: 'cpu.load', viz: 'bars', fill: 'auto', bars: 24, w: 1 });
+  await persistConfig();
+  rebuildAll();
+});
+
+const intervalSel = document.getElementById('interval');
+intervalSel.addEventListener('change', async () => {
+  config.intervalMs = parseInt(intervalSel.value, 10);
+  await persistConfig();
+  if (!NATIVE) sim.setInterval(onData, config.intervalMs);
+});
+
+document.getElementById('preset').addEventListener('change', async (e) => {
+  const v = e.target.value; e.target.value = '';
+  if (v) await applyPreset(v);
+});
+
+document.getElementById('free-toggle').addEventListener('click', async () => {
+  if (!config.free) { captureRects(); config.free = true; }
+  else { config.free = false; }
+  updateFreeBtn();
+  await persistConfig();
+  rebuildAll();
+});
+
+let resizeTimer = null;
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(sizeCanvases, 120); });
+
+// idle chrome-hide for cluster on a second monitor
+let idleTimer = null;
+function resetIdle() {
+  document.body.classList.remove('chrome-hidden');
+  clearTimeout(idleTimer);
+  if (grid.classList.contains('cluster')) {
+    idleTimer = setTimeout(() => document.body.classList.add('chrome-hidden'), 30000);
+  }
+}
+['pointermove', 'pointerdown', 'wheel'].forEach((ev) => grid.addEventListener(ev, resetIdle, { passive: true }));
+
+// ===== loop =====
+function onData(snap) {
+  snapshot = snap;
+  for (const panel of config.panels) {
+    const rt = runtimes.get(panel.id);
+    const metric = snap.metrics[panel.metricId];
+    if (rt) Viz.ingest(rt, panel, metric);
+    const el = panelEls.get(panel.id);
+    if (el) {
+      if (panel.viz === 'gauge') { el.label.innerHTML = ''; el.value.textContent = ''; }
+      else {
+        el.label.innerHTML = `${(metric && metric.label) || panel.metricId}<span class="badge">${modeBadge(panel, metric)}</span>`;
+        el.value.textContent = metricHeadline(metric);
+      }
+    }
+  }
+}
+
+let _lastDraw = 0;
+const DRAW_MS = 1000 / 30;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (document.hidden) return;
+  if (ts - _lastDraw < DRAW_MS) return;
+  _lastDraw = ts;
+  for (const panel of config.panels) {
+    const el = panelEls.get(panel.id);
+    const rt = runtimes.get(panel.id);
+    if (!el || !rt) continue;
+    Viz.draw(el.ctx, el.dims.w, el.dims.h, panel, snapshot.metrics[panel.metricId], rt);
+  }
+}
+
+(async function boot() {
+  config = await loadConfig();
+  intervalSel.value = String(config.intervalMs || 1000);
+  document.getElementById('mode-tag').textContent = NATIVE ? 'LIVE HARDWARE' : 'SIMULATED DATA';
+  updateFreeBtn();
+  rebuildAll();
+  setTimeout(sizeCanvases, 250);
+  if (NATIVE) { window.sysscope.onTelemetry(onData); }
+  else { sim.start(onData, config.intervalMs || 1000); }
+  requestAnimationFrame(frame);
+})();
+
+</script>
+</body>
+</html>

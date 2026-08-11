@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SYS///SCOPE</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">SYS<span class="accent">///</span>SCOPE</div>
+    <div class="mode" id="mode-tag">&mdash;</div>
+    <div class="spacer"></div>
+    <label class="ctl">
+      <span>Preset</span>
+      <select id="preset">
+        <option value="">Layout&hellip;</option>
+        <option value="default">Default grid</option>
+        <option value="cluster">Instrument cluster</option>
+      </select>
+    </label>
+    <label class="ctl">
+      <span>Refresh</span>
+      <select id="interval">
+        <option value="250">250 ms</option>
+        <option value="500">500 ms</option>
+        <option value="1000">1 s</option>
+        <option value="2000">2 s</option>
+      </select>
+    </label>
+    <button class="btn" id="free-toggle">&#128274; Free: off</button>
+    <button class="btn" id="add-panel">&#65291; Panel</button>
+  </header>
+
+  <main id="grid"></main>
+
+  <div class="backdrop" id="backdrop">
+    <div class="modal">
+      <h3>Panel</h3>
+      <label class="row"><span>Measurement</span><select id="m-metric"></select></label>
+      <label class="row"><span>Visualization</span><select id="m-viz"></select></label>
+      <label class="row" id="row-fill"><span>Fill mode</span><select id="m-fill"></select></label>
+      <label class="row" id="row-bars"><span id="bars-label">Bars</span><input type="number" id="m-bars" min="4" max="256" /></label>
+      <label class="row"><span>Width</span><select id="m-w"></select></label>
+      <label class="row" id="row-color"><span>Dial color</span><span class="inline"><input type="checkbox" id="m-color-auto" /><span class="hint">auto</span><input type="color" id="m-color" value="#00e5ff" /></span></label>
+      <label class="row" id="row-needle"><span>Needle</span><span class="inline"><input type="checkbox" id="m-needle-auto" /><span class="hint">auto</span><input type="color" id="m-needle" value="#eaf1ff" /></span></label>
+      <label class="row" id="row-backlight"><span>Backlight</span><span class="inline"><input type="checkbox" id="m-bl-on" /><input type="color" id="m-backlight" value="#3d5afe" /></span></label>
+      <label class="row" id="row-textcolor"><span>Numbers &amp; label</span><span class="inline"><input type="checkbox" id="m-text-auto" /><span class="hint">auto</span><input type="color" id="m-text" value="#cdd6f4" /></span></label>
+      <label class="row" id="row-warn"><span>Warning at %</span><input type="number" id="m-warn" min="0" max="100" /></label>
+      <div class="modal-actions">
+        <button class="btn danger" id="m-remove">Remove</button>
+        <div class="spacer"></div>
+        <button class="btn" id="m-applyall">Apply colors to all</button>
+        <button class="btn" id="m-cancel">Cancel</button>
+        <button class="btn primary" id="m-save">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="viz.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
