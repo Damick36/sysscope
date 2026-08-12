@@ -16,8 +16,8 @@ Download the latest **SYS-SCOPE-Setup-x.y.z.exe** from the repo's
 "Windows protected your PC" (the app isn't code-signed) — click **More info → Run anyway**.
 It installs like any normal program with a Start-menu and desktop shortcut.
 
-Once installed, it **updates itself**: on launch it checks GitHub Releases and quietly downloads
-any newer version, installing it the next time you close the app.
+On launch it checks GitHub Releases and, if a newer version exists, **asks** whether to update
+now or be reminded next time you open the app.
 
 ### Temperatures (Windows)
 Load, memory, clock, and NVIDIA GPU stats work out of the box. CPU/GPU **temperatures** need a

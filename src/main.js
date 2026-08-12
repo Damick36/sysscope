@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -11,21 +11,17 @@ let fastBusy = false, slowBusy = false;
 const metricsState = blankMetrics();
 
 const configPath = () => path.join(app.getPath('userData'), 'config.json');
+function loadConfig() { try { return JSON.parse(fs.readFileSync(configPath(), 'utf8')); } catch { return null; } }
+function saveConfig(cfg) { try { fs.writeFileSync(configPath(), JSON.stringify(cfg, null, 2)); return true; } catch (e) { return false; } }
 
-function loadConfig() {
-  try { return JSON.parse(fs.readFileSync(configPath(), 'utf8')); }
-  catch { return null; }
-}
-function saveConfig(cfg) {
-  try { fs.writeFileSync(configPath(), JSON.stringify(cfg, null, 2)); return true; }
-  catch (e) { return false; }
-}
-
+function lowPower() { const cfg = loadConfig(); return !!(cfg && cfg.lowPower); }
 function fastPeriod() {
   const cfg = loadConfig();
-  return Math.max(250, Math.min(5000, Number(cfg && cfg.intervalMs) || 1000));
+  let n = Math.max(250, Math.min(5000, Number(cfg && cfg.intervalMs) || 1000));
+  if (lowPower()) n = Math.max(n, 2000);
+  return n;
 }
-function slowPeriod() { return Math.max(5000, fastPeriod() * 5); }
+function slowPeriod() { return lowPower() ? 15000 : Math.max(8000, fastPeriod() * 5); }
 
 async function fastTick() {
   if (fastBusy || !win || win.isDestroyed()) return;
@@ -40,12 +36,11 @@ async function slowTick() {
   slowBusy = true;
   try { await readSlow(metricsState); } finally { slowBusy = false; }
 }
-
 function startLoop() {
   stopLoop();
   fastTimer = setInterval(fastTick, fastPeriod());
   slowTimer = setInterval(slowTick, slowPeriod());
-  slowTick(); // prime GPU/temps soon after start
+  slowTick();
 }
 function stopLoop() {
   if (fastTimer) clearInterval(fastTimer);
@@ -53,9 +48,6 @@ function stopLoop() {
   fastTimer = slowTimer = null;
 }
 
-// Auto-launch a LibreHardwareMonitor.exe placed next to the app (or in a
-// "sensors" folder) so CPU/GPU temps are available. Run the app as admin for
-// full temp access. Safe no-op if not present.
 function attemptStartSensors() {
   if (process.platform !== 'win32') return;
   const dir = path.dirname(process.execPath);
@@ -74,18 +66,38 @@ function attemptStartSensors() {
   }
 }
 
-// Auto-update from GitHub Releases (only in a packaged build).
+// Update check on launch: prompt the user rather than updating silently.
 function initAutoUpdate() {
   if (!app.isPackaged) return;
   try {
     const { autoUpdater } = require('electron-updater');
-    autoUpdater.autoDownload = true;
-    autoUpdater.autoInstallOnAppQuit = true;
-    autoUpdater.on('error', () => { /* offline / no release yet — ignore */ });
-    setTimeout(() => { autoUpdater.checkForUpdates().catch(() => {}); }, 5000);
-    // re-check every 6 hours while running
-    setInterval(() => { autoUpdater.checkForUpdates().catch(() => {}); }, 6 * 60 * 60 * 1000);
-  } catch (e) { /* updater unavailable — ignore */ }
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = false;
+    autoUpdater.on('error', () => { /* offline / no release yet - ignore */ });
+    autoUpdater.on('update-available', (info) => {
+      if (!win || win.isDestroyed()) return;
+      dialog.showMessageBox(win, {
+        type: 'info',
+        title: 'Update available',
+        message: 'SYS///SCOPE ' + (info && info.version ? 'v' + info.version : 'update') + ' is available.',
+        detail: 'You are on v' + app.getVersion() + '. Update now, or you will be reminded the next time you open the app.',
+        buttons: ['Update now', 'Next time'],
+        defaultId: 0, cancelId: 1, noLink: true
+      }).then((r) => { if (r.response === 0) autoUpdater.downloadUpdate().catch(() => {}); });
+    });
+    autoUpdater.on('update-downloaded', () => {
+      if (!win || win.isDestroyed()) return;
+      dialog.showMessageBox(win, {
+        type: 'info',
+        title: 'Update ready',
+        message: 'The update has been downloaded.',
+        detail: 'Restart now to finish updating?',
+        buttons: ['Restart now', 'Later'],
+        defaultId: 0, cancelId: 1, noLink: true
+      }).then((r) => { if (r.response === 0) autoUpdater.quitAndInstall(); });
+    });
+    setTimeout(() => { autoUpdater.checkForUpdates().catch(() => {}); }, 4000);
+  } catch (e) { /* updater unavailable - ignore */ }
 }
 
 function createWindow() {

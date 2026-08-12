@@ -91,11 +91,14 @@ async function readGpu(m) {
   }
 }
 
+let slowN = 0;
 async function readSlow(m) {
-  const [temp, speed, net] = await Promise.all([
+  slowN++;
+  const doClock = (slowN % 3 === 1); // cpu clock is a heavy WMI call; sample it rarely
+  const [temp, net, speed] = await Promise.all([
     safe(() => si.cpuTemperature()),
-    safe(() => si.cpuCurrentSpeed()),
-    safe(() => si.networkStats())
+    safe(() => si.networkStats()),
+    doClock ? safe(() => si.cpuCurrentSpeed()) : Promise.resolve(null)
   ]);
   await readGpu(m);
 

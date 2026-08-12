@@ -427,6 +427,20 @@ document.getElementById('free-toggle').addEventListener('click', async () => {
   rebuildAll();
 });
 
+function updatePowerBtn() {
+  const b = document.getElementById('power-toggle');
+  if (!b) return;
+  b.textContent = (config && config.lowPower) ? '\u26A1 Low power: on' : '\u26A1 Low power: off';
+  b.classList.toggle('primary', !!(config && config.lowPower));
+}
+document.getElementById('power-toggle').addEventListener('click', async () => {
+  config.lowPower = !config.lowPower;
+  applyPowerMode();
+  updatePowerBtn();
+  await persistConfig();
+  if (!NATIVE) sim.setInterval(onData, config.lowPower ? Math.max(2000, config.intervalMs || 1000) : (config.intervalMs || 1000));
+});
+
 let resizeTimer = null;
 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(sizeCanvases, 120); });
 
@@ -464,7 +478,8 @@ function onData(snap) {
 }
 
 let _lastDraw = 0;
-const DRAW_MS = 1000 / 30;
+let DRAW_MS = 1000 / 20;
+function applyPowerMode() { DRAW_MS = (config && config.lowPower) ? 1000 / 10 : 1000 / 20; }
 function frame(ts) {
   requestAnimationFrame(frame);
   if (document.hidden) return;
@@ -484,7 +499,9 @@ function frame(ts) {
   intervalSel.value = String(config.intervalMs || 1000);
   document.getElementById('mode-tag').textContent = NATIVE ? 'LIVE HARDWARE' : 'SIMULATED DATA';
   try { const ver = NATIVE ? await window.sysscope.getVersion() : null; if (ver) document.title = 'SYS///SCOPE  v' + ver; } catch (e) {}
+  applyPowerMode();
   updateFreeBtn();
+  updatePowerBtn();
   rebuildAll();
   setTimeout(sizeCanvases, 250);
   if (NATIVE) { window.sysscope.onTelemetry(onData); }

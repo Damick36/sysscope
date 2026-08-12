@@ -1,7 +1,7 @@
 {
   "name": "sysscope",
   "productName": "SYS///SCOPE",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "A configurable, old-school Windows Media Player style hardware monitor.",
   "author": "Admiral Damick",
   "license": "MIT",
@@ -28,8 +28,13 @@
       "package.json"
     ],
     "publish": [
-     { "provider": "github", "owner": "Damick36", "repo": "sysscope", "releaseType": "release" }
-   ],
+      {
+        "provider": "github",
+        "owner": "Damick36",
+        "repo": "sysscope",
+        "releaseType": "release"
+      }
+    ],
     "win": {
       "target": [
         "nsis",
