@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SYS///SCOPE panel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; }
+  body { -webkit-app-region: drag; font-family: 'Share Tech Mono', monospace; }
+  #c { display: block; width: 100%; height: 100%; }
+  .controls {
+    position: fixed; top: 4px; right: 4px; z-index: 5; display: flex; gap: 5px;
+    opacity: 0; transition: opacity .15s; -webkit-app-region: no-drag;
+  }
+  body:hover .controls { opacity: 1; }
+  .ctl-btn {
+    width: 20px; height: 20px; border-radius: 5px; cursor: pointer; font-size: 11px; line-height: 1;
+    display: grid; place-items: center;
+    background: rgba(12,17,34,.85); color: #9fb0e6; border: 1px solid #26305a;
+  }
+  .ctl-btn:hover { color: #00e5ff; border-color: #00e5ff; }
+  .ctl-btn.on { color: #001018; background: #35e0ff; border-color: #6ff0ff; }
+</style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div class="controls">
+    <div class="ctl-btn" id="pin" title="Always on top">&#128204;</div>
+    <div class="ctl-btn" id="close" title="Close">&#10005;</div>
+  </div>
+  <script src="viz.js"></script>
+  <script src="popout.js"></script>
+</body>
+</html>

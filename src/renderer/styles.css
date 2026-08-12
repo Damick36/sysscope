@@ -179,3 +179,19 @@ canvas { display: block; width: 100%; height: 100%; }
 
 /* hide panel borders whenever the mouse is not over the app */
 body.mouse-out .screen { border-color: transparent; box-shadow: none; }
+
+/* frameless window: mouse-out hides the whole top bar too */
+body.mouse-out .topbar { opacity: 0; transform: translateY(-100%); pointer-events: none; }
+
+/* frameless drag region — drag by the top bar, but not its controls */
+.topbar { -webkit-app-region: drag; }
+.topbar .btn, .topbar select, .topbar .ctl, .topbar .wincontrols, .topbar .wc { -webkit-app-region: no-drag; }
+
+/* custom window controls */
+.wincontrols { display: flex; gap: 2px; margin-left: 4px; }
+.wc {
+  width: 32px; height: 26px; border-radius: 6px; background: transparent; border: 1px solid transparent;
+  color: #9fb0e6; cursor: pointer; font-family: 'Share Tech Mono', monospace; font-size: 13px; line-height: 1;
+}
+.wc:hover { background: #1a233f; border-color: #2b3660; color: #eaf1ff; }
+.wc-close:hover { background: #b3202f; border-color: #ff5470; color: #fff; }

@@ -10,5 +10,11 @@ contextBridge.exposeInMainWorld('sysscope', {
   },
   getConfig: () => ipcRenderer.invoke('config:get'),
   setConfig: (cfg) => ipcRenderer.invoke('config:set', cfg),
-  getVersion: () => ipcRenderer.invoke('app:version')
+  getVersion: () => ipcRenderer.invoke('app:version'),
+  winMinimize: () => ipcRenderer.send('win:minimize'),
+  winMaximize: () => ipcRenderer.send('win:maximize'),
+  winClose: () => ipcRenderer.send('win:close'),
+  popoutPanel: (cfg) => ipcRenderer.send('panel:popout', cfg),
+  popoutPin: (v) => ipcRenderer.send('popout:pin', v),
+  popoutClose: () => ipcRenderer.send('win:close')
 });

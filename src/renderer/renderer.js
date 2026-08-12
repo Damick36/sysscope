@@ -427,6 +427,17 @@ document.getElementById('free-toggle').addEventListener('click', async () => {
   rebuildAll();
 });
 
+const _wc = (id, fn) => { const b = document.getElementById(id); if (b) b.addEventListener('click', fn); };
+_wc('wc-min', () => window.sysscope && window.sysscope.winMinimize());
+_wc('wc-max', () => window.sysscope && window.sysscope.winMaximize());
+_wc('wc-close', () => window.sysscope && window.sysscope.winClose());
+
+document.getElementById('m-popout').addEventListener('click', () => {
+  const panel = config.panels.find((p) => p.id === editingId);
+  if (panel && window.sysscope && window.sysscope.popoutPanel) window.sysscope.popoutPanel(panel);
+  closeModal();
+});
+
 function updatePowerBtn() {
   const b = document.getElementById('power-toggle');
   if (!b) return;
@@ -441,8 +452,22 @@ document.getElementById('power-toggle').addEventListener('click', async () => {
   if (!NATIVE) sim.setInterval(onData, config.lowPower ? Math.max(2000, config.intervalMs || 1000) : (config.intervalMs || 1000));
 });
 
+function clampFreePanels() {
+  if (!config.free) return;
+  const cw = grid.clientWidth, ch = grid.clientHeight;
+  for (const panel of config.panels) {
+    if (!panel.rect) continue;
+    panel.rect.w = Math.min(panel.rect.w, cw);
+    panel.rect.h = Math.min(panel.rect.h, ch);
+    panel.rect.x = Math.max(0, Math.min(cw - panel.rect.w, panel.rect.x));
+    panel.rect.y = Math.max(0, Math.min(ch - panel.rect.h, panel.rect.y));
+    const el = panelEls.get(panel.id);
+    if (el) { el.root.style.left = panel.rect.x + 'px'; el.root.style.top = panel.rect.y + 'px'; el.root.style.width = panel.rect.w + 'px'; el.root.style.height = panel.rect.h + 'px'; }
+  }
+  schedulePersist();
+}
 let resizeTimer = null;
-window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(sizeCanvases, 120); });
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { clampFreePanels(); sizeCanvases(); }, 120); });
 
 // idle chrome-hide for cluster on a second monitor
 let idleTimer = null;

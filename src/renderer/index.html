@@ -34,6 +34,11 @@
     <button class="btn" id="power-toggle">&#9889; Low power: off</button>
     <button class="btn" id="free-toggle">&#128274; Free: off</button>
     <button class="btn" id="add-panel">&#65291; Panel</button>
+    <div class="wincontrols">
+      <button class="wc" id="wc-min" title="Minimize">&#8211;</button>
+      <button class="wc" id="wc-max" title="Maximize">&#9633;</button>
+      <button class="wc wc-close" id="wc-close" title="Close">&#10005;</button>
+    </div>
   </header>
 
   <main id="grid"></main>
@@ -53,6 +58,7 @@
       <label class="row" id="row-warn"><span>Warning at %</span><input type="number" id="m-warn" min="0" max="100" /></label>
       <div class="modal-actions">
         <button class="btn danger" id="m-remove">Remove</button>
+        <button class="btn" id="m-popout">Pop out</button>
         <div class="spacer"></div>
         <button class="btn" id="m-applyall">Apply colors to all</button>
         <button class="btn" id="m-cancel">Cancel</button>

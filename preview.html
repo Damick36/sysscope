@@ -190,6 +190,22 @@ canvas { display: block; width: 100%; height: 100%; }
 /* hide panel borders whenever the mouse is not over the app */
 body.mouse-out .screen { border-color: transparent; box-shadow: none; }
 
+/* frameless window: mouse-out hides the whole top bar too */
+body.mouse-out .topbar { opacity: 0; transform: translateY(-100%); pointer-events: none; }
+
+/* frameless drag region — drag by the top bar, but not its controls */
+.topbar { -webkit-app-region: drag; }
+.topbar .btn, .topbar select, .topbar .ctl, .topbar .wincontrols, .topbar .wc { -webkit-app-region: no-drag; }
+
+/* custom window controls */
+.wincontrols { display: flex; gap: 2px; margin-left: 4px; }
+.wc {
+  width: 32px; height: 26px; border-radius: 6px; background: transparent; border: 1px solid transparent;
+  color: #9fb0e6; cursor: pointer; font-family: 'Share Tech Mono', monospace; font-size: 13px; line-height: 1;
+}
+.wc:hover { background: #1a233f; border-color: #2b3660; color: #eaf1ff; }
+.wc-close:hover { background: #b3202f; border-color: #ff5470; color: #fff; }
+
 </style>
 </head>
 <body>
@@ -217,6 +233,11 @@ body.mouse-out .screen { border-color: transparent; box-shadow: none; }
     <button class="btn" id="power-toggle">&#9889; Low power: off</button>
     <button class="btn" id="free-toggle">&#128274; Free: off</button>
     <button class="btn" id="add-panel">&#65291; Panel</button>
+    <div class="wincontrols">
+      <button class="wc" id="wc-min" title="Minimize">&#8211;</button>
+      <button class="wc" id="wc-max" title="Maximize">&#9633;</button>
+      <button class="wc wc-close" id="wc-close" title="Close">&#10005;</button>
+    </div>
   </header>
 
   <main id="grid"></main>
@@ -236,6 +257,7 @@ body.mouse-out .screen { border-color: transparent; box-shadow: none; }
       <label class="row" id="row-warn"><span>Warning at %</span><input type="number" id="m-warn" min="0" max="100" /></label>
       <div class="modal-actions">
         <button class="btn danger" id="m-remove">Remove</button>
+        <button class="btn" id="m-popout">Pop out</button>
         <div class="spacer"></div>
         <button class="btn" id="m-applyall">Apply colors to all</button>
         <button class="btn" id="m-cancel">Cancel</button>
@@ -1138,6 +1160,17 @@ document.getElementById('free-toggle').addEventListener('click', async () => {
   rebuildAll();
 });
 
+const _wc = (id, fn) => { const b = document.getElementById(id); if (b) b.addEventListener('click', fn); };
+_wc('wc-min', () => window.sysscope && window.sysscope.winMinimize());
+_wc('wc-max', () => window.sysscope && window.sysscope.winMaximize());
+_wc('wc-close', () => window.sysscope && window.sysscope.winClose());
+
+document.getElementById('m-popout').addEventListener('click', () => {
+  const panel = config.panels.find((p) => p.id === editingId);
+  if (panel && window.sysscope && window.sysscope.popoutPanel) window.sysscope.popoutPanel(panel);
+  closeModal();
+});
+
 function updatePowerBtn() {
   const b = document.getElementById('power-toggle');
   if (!b) return;
@@ -1152,8 +1185,22 @@ document.getElementById('power-toggle').addEventListener('click', async () => {
   if (!NATIVE) sim.setInterval(onData, config.lowPower ? Math.max(2000, config.intervalMs || 1000) : (config.intervalMs || 1000));
 });
 
+function clampFreePanels() {
+  if (!config.free) return;
+  const cw = grid.clientWidth, ch = grid.clientHeight;
+  for (const panel of config.panels) {
+    if (!panel.rect) continue;
+    panel.rect.w = Math.min(panel.rect.w, cw);
+    panel.rect.h = Math.min(panel.rect.h, ch);
+    panel.rect.x = Math.max(0, Math.min(cw - panel.rect.w, panel.rect.x));
+    panel.rect.y = Math.max(0, Math.min(ch - panel.rect.h, panel.rect.y));
+    const el = panelEls.get(panel.id);
+    if (el) { el.root.style.left = panel.rect.x + 'px'; el.root.style.top = panel.rect.y + 'px'; el.root.style.width = panel.rect.w + 'px'; el.root.style.height = panel.rect.h + 'px'; }
+  }
+  schedulePersist();
+}
 let resizeTimer = null;
-window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(sizeCanvases, 120); });
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { clampFreePanels(); sizeCanvases(); }, 120); });
 
 // idle chrome-hide for cluster on a second monitor
 let idleTimer = null;
