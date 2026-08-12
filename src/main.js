@@ -108,7 +108,7 @@ function createPopout(panelCfg) {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1180, height: 820, minWidth: 760, minHeight: 560,
+    width: 1180, height: 820, minWidth: 120, minHeight: 80,
     frame: false, backgroundColor: '#03030a', title: 'SYS///SCOPE',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
   });

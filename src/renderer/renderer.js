@@ -480,9 +480,9 @@ function resetIdle() {
 }
 ['pointermove', 'pointerdown', 'wheel'].forEach((ev) => grid.addEventListener(ev, resetIdle, { passive: true }));
 
-// hide panel borders whenever the mouse is not over the app
-document.addEventListener('mouseout', (e) => { if (!e.relatedTarget) document.body.classList.add('mouse-out'); });
-document.addEventListener('mouseover', () => document.body.classList.remove('mouse-out'));
+// hide chrome when the mouse leaves the window (fires only at the viewport edge -> no flicker)
+document.documentElement.addEventListener('mouseleave', () => document.body.classList.add('mouse-out'));
+document.documentElement.addEventListener('mouseenter', () => document.body.classList.remove('mouse-out'));
 
 // ===== loop =====
 function onData(snap) {
