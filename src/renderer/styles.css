@@ -21,18 +21,26 @@ body {
 /* ---- top / control bar: fixed height, scrolls sideways when too narrow ---- */
 .topbar {
   position: sticky; top: 0; z-index: 20;
-  display: flex; align-items: center; gap: 12px;
+  display: flex; align-items: center; gap: 8px;
   height: var(--bar); padding: 0 16px;
   background: linear-gradient(180deg, #0a0f22, #05070f);
   border-bottom: 1px solid var(--line);
-  overflow-x: auto; overflow-y: hidden;
+  overflow: hidden;
   -webkit-app-region: drag;
   transition: opacity .4s ease, transform .4s ease;
 }
-.topbar > * { flex-shrink: 0; }
-.topbar .spacer { flex: 1 1 auto; min-width: 0; }
-.topbar::-webkit-scrollbar { height: 6px; }
-.topbar::-webkit-scrollbar-thumb { background: #26305a; border-radius: 3px; }
+/* everything except the window buttons lives here and scrolls sideways when tight */
+.topbar-scroll {
+  display: flex; align-items: center; gap: 12px;
+  flex: 1 1 auto; min-width: 0; height: 100%;
+  overflow-x: auto; overflow-y: hidden;
+}
+.topbar-scroll > * { flex-shrink: 0; }
+.topbar-scroll .spacer { flex: 1 1 auto; min-width: 0; }
+.topbar-scroll::-webkit-scrollbar { height: 6px; }
+.topbar-scroll::-webkit-scrollbar-thumb { background: #26305a; border-radius: 3px; }
+/* window buttons stay pinned in the corner, never scroll */
+.wincontrols { flex-shrink: 0; }
 .topbar .btn, .topbar select, .topbar .ctl, .topbar .wincontrols, .topbar .wc { -webkit-app-region: no-drag; }
 
 .brand { font-family: 'Orbitron', sans-serif; font-weight: 900; letter-spacing: 3px; font-size: 16px; color: #eaf1ff; text-shadow: 0 0 12px rgba(0,229,255,.35); white-space: nowrap; }
@@ -75,6 +83,7 @@ body.chrome-hidden #grid.cluster .screen { border-color: transparent; box-shadow
 /* mouse leaves the window -> hide the top bar and panel borders */
 body.mouse-out .topbar { opacity: 0; transform: translateY(-100%); pointer-events: none; }
 body.mouse-out .screen { border-color: transparent; box-shadow: none; }
+body.mouse-out .gear { opacity: 0; pointer-events: none; }
 
 /* free layout: drag & resize each panel, no chrome, overlaps allowed */
 #grid.free { position: relative; max-width: none; margin: 0; padding: 0; }
@@ -127,3 +136,8 @@ canvas { display: block; width: 100%; height: 100%; }
   #grid { grid-template-columns: 1fr; }
   .panel[data-w="2"] { grid-column: span 1; }
 }
+
+/* move the window by grabbing anywhere that isn't an interactive control */
+body { -webkit-app-region: drag; }
+button, select, input, textarea, .btn, .wc, .gear, .ctl,
+.resize-handle, .backdrop, .modal, #grid.free .panel { -webkit-app-region: no-drag; }

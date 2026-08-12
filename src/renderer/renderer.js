@@ -22,7 +22,7 @@ const CONFIG_VERSION = 3;
 const DEFAULT_CONFIG = {
   v: CONFIG_VERSION,
   layout: 'grid',
-  intervalMs: 1000,
+  intervalMs: 2000,
   panels: [
     { id: 'p1', metricId: 'cpu.cores', viz: 'bars',      fill: 'auto', bars: 24,  w: 2 },
     { id: 'p2', metricId: 'gpu.load',  viz: 'pipes',     fill: 'auto', bars: 24,  w: 2 },
@@ -35,7 +35,7 @@ const DEFAULT_CONFIG = {
 const CLUSTER_CONFIG = {
   v: CONFIG_VERSION,
   layout: 'cluster',
-  intervalMs: 1000,
+  intervalMs: 2000,
   panels: [
     { id: 'cl-cpu',   metricId: 'cpu.load', viz: 'gauge', pos: { col: 2, row: 1, rowSpan: 2 } },
     { id: 'cl-gpu',   metricId: 'gpu.load', viz: 'gauge', pos: { col: 3, row: 1, rowSpan: 2 } },
@@ -228,7 +228,7 @@ function rebuildAll() {
   maxZ = config.panels.reduce((m, p) => Math.max(m, p.z || 0), 0);
   config.panels.forEach(buildPanel);
   sizeCanvases();
-  resetIdle();
+  showChrome();
 }
 
 function sizeCanvases() {
@@ -438,20 +438,6 @@ document.getElementById('m-popout').addEventListener('click', () => {
   closeModal();
 });
 
-function updatePowerBtn() {
-  const b = document.getElementById('power-toggle');
-  if (!b) return;
-  b.textContent = (config && config.lowPower) ? '\u26A1 Low power: on' : '\u26A1 Low power: off';
-  b.classList.toggle('primary', !!(config && config.lowPower));
-}
-document.getElementById('power-toggle').addEventListener('click', async () => {
-  config.lowPower = !config.lowPower;
-  applyPowerMode();
-  updatePowerBtn();
-  await persistConfig();
-  if (!NATIVE) sim.setInterval(onData, config.lowPower ? Math.max(2000, config.intervalMs || 1000) : (config.intervalMs || 1000));
-});
-
 function clampFreePanels() {
   if (!config.free) return;
   const cw = grid.clientWidth, ch = grid.clientHeight;
@@ -469,20 +455,16 @@ function clampFreePanels() {
 let resizeTimer = null;
 window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { clampFreePanels(); sizeCanvases(); }, 120); });
 
-// idle chrome-hide for cluster on a second monitor
+// auto-hide chrome (top bar, borders, gear) after a few seconds of no mouse activity; any movement brings it back
 let idleTimer = null;
-function resetIdle() {
-  document.body.classList.remove('chrome-hidden');
+function showChrome() {
+  document.body.classList.remove('mouse-out');
   clearTimeout(idleTimer);
-  if (grid.classList.contains('cluster')) {
-    idleTimer = setTimeout(() => document.body.classList.add('chrome-hidden'), 30000);
-  }
+  idleTimer = setTimeout(() => document.body.classList.add('mouse-out'), 3000);
 }
-['pointermove', 'pointerdown', 'wheel'].forEach((ev) => grid.addEventListener(ev, resetIdle, { passive: true }));
+['mousemove', 'pointerdown', 'wheel'].forEach((ev) => document.addEventListener(ev, showChrome, { passive: true }));
+showChrome();
 
-// hide chrome when the mouse leaves the window (fires only at the viewport edge -> no flicker)
-document.documentElement.addEventListener('mouseleave', () => document.body.classList.add('mouse-out'));
-document.documentElement.addEventListener('mouseenter', () => document.body.classList.remove('mouse-out'));
 
 // ===== loop =====
 function onData(snap) {
@@ -503,8 +485,7 @@ function onData(snap) {
 }
 
 let _lastDraw = 0;
-let DRAW_MS = 1000 / 20;
-function applyPowerMode() { DRAW_MS = (config && config.lowPower) ? 1000 / 10 : 1000 / 20; }
+const DRAW_MS = 1000 / 10;
 function frame(ts) {
   requestAnimationFrame(frame);
   if (document.hidden) return;
@@ -524,9 +505,7 @@ function frame(ts) {
   intervalSel.value = String(config.intervalMs || 1000);
   document.getElementById('mode-tag').textContent = NATIVE ? 'LIVE HARDWARE' : 'SIMULATED DATA';
   try { const ver = NATIVE ? await window.sysscope.getVersion() : null; if (ver) document.title = 'SYS///SCOPE  v' + ver; } catch (e) {}
-  applyPowerMode();
   updateFreeBtn();
-  updatePowerBtn();
   rebuildAll();
   setTimeout(sizeCanvases, 250);
   if (NATIVE) { window.sysscope.onTelemetry(onData); }

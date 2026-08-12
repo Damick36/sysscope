@@ -11,6 +11,7 @@
 </head>
 <body>
   <header class="topbar">
+    <div class="topbar-scroll">
     <div class="brand">SYS<span class="accent">///</span>SCOPE</div>
     <div class="mode" id="mode-tag">&mdash;</div>
     <div class="spacer"></div>
@@ -25,15 +26,14 @@
     <label class="ctl">
       <span>Refresh</span>
       <select id="interval">
-        <option value="250">250 ms</option>
-        <option value="500">500 ms</option>
         <option value="1000">1 s</option>
         <option value="2000">2 s</option>
+        <option value="5000">5 s</option>
       </select>
     </label>
-    <button class="btn" id="power-toggle">&#9889; Low power: off</button>
     <button class="btn" id="free-toggle">&#128274; Free: off</button>
     <button class="btn" id="add-panel">&#65291; Panel</button>
+    </div>
     <div class="wincontrols">
       <button class="wc" id="wc-min" title="Minimize">&#8211;</button>
       <button class="wc" id="wc-max" title="Maximize">&#9633;</button>

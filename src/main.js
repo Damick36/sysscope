@@ -6,6 +6,7 @@ const fs = require('fs');
 const { blankMetrics, readFast, readSlow } = require('./lib/metrics');
 
 let win = null;
+let quitting = false;
 const popouts = new Set();
 let fastTimer = null, slowTimer = null;
 let fastBusy = false, slowBusy = false;
@@ -15,14 +16,24 @@ const configPath = () => path.join(app.getPath('userData'), 'config.json');
 function loadConfig() { try { return JSON.parse(fs.readFileSync(configPath(), 'utf8')); } catch { return null; } }
 function saveConfig(cfg) { try { fs.writeFileSync(configPath(), JSON.stringify(cfg, null, 2)); return true; } catch (e) { return false; } }
 
-function lowPower() { const cfg = loadConfig(); return !!(cfg && cfg.lowPower); }
+const popoutFile = () => path.join(app.getPath('userData'), 'popouts.json');
+function loadPopoutState() { try { const a = JSON.parse(fs.readFileSync(popoutFile(), 'utf8')); return Array.isArray(a) ? a : []; } catch { return []; } }
+function savePopoutState() {
+  const arr = [];
+  for (const p of popouts) {
+    if (p.isDestroyed()) continue;
+    try { arr.push({ cfg: p._cfg || {}, bounds: p.getBounds(), pinned: p.isAlwaysOnTop() }); } catch (e) {}
+  }
+  try { fs.writeFileSync(popoutFile(), JSON.stringify(arr, null, 2)); } catch (e) {}
+}
+let saveTimer = null;
+function savePopoutStateDebounced() { clearTimeout(saveTimer); saveTimer = setTimeout(savePopoutState, 400); }
+
 function fastPeriod() {
   const cfg = loadConfig();
-  let n = Math.max(250, Math.min(5000, Number(cfg && cfg.intervalMs) || 1000));
-  if (lowPower()) n = Math.max(n, 2000);
-  return n;
+  return Math.max(1000, Math.min(5000, Number(cfg && cfg.intervalMs) || 2000));
 }
-function slowPeriod() { return lowPower() ? 15000 : Math.max(8000, fastPeriod() * 5); }
+function slowPeriod() { return Math.max(12000, fastPeriod() * 6); }
 
 function broadcast(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
@@ -93,30 +104,76 @@ function initAutoUpdate() {
   } catch (e) {}
 }
 
-function createPopout(panelCfg) {
-  const p = new BrowserWindow({
+function createPopout(cfg, bounds, pinned) {
+  const opts = {
     width: 280, height: 220, minWidth: 90, minHeight: 90,
-    frame: false, transparent: true, resizable: true, alwaysOnTop: false,
-    skipTaskbar: false, backgroundColor: '#00000000', title: 'SYS///SCOPE panel',
+    frame: false, transparent: true, resizable: true, alwaysOnTop: !!pinned,
+    backgroundColor: '#00000000', title: 'SYS///SCOPE panel',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
-  });
+  };
+  if (bounds && typeof bounds.x === 'number') { opts.x = bounds.x; opts.y = bounds.y; opts.width = bounds.width; opts.height = bounds.height; }
+  const p = new BrowserWindow(opts);
+  p._cfg = cfg || {};
   p.removeMenu();
-  p.loadFile(path.join(__dirname, 'renderer', 'popout.html'), { query: { cfg: JSON.stringify(panelCfg || {}) } });
-  p.on('closed', () => popouts.delete(p));
+  p.loadFile(path.join(__dirname, 'renderer', 'popout.html'), { query: { cfg: JSON.stringify(cfg || {}), pinned: pinned ? '1' : '0' } });
+  p.on('moved', savePopoutStateDebounced);
+  p.on('resized', savePopoutStateDebounced);
+  p.on('closed', () => { popouts.delete(p); if (!quitting) savePopoutState(); });
   popouts.add(p);
+  if (!quitting) savePopoutState();
+  return p;
+}
+function restorePopouts() {
+  for (const s of loadPopoutState()) createPopout(s.cfg, s.bounds, s.pinned);
+}
+
+const winFile = () => path.join(app.getPath('userData'), 'window.json');
+function loadWinState() { try { return JSON.parse(fs.readFileSync(winFile(), 'utf8')); } catch { return null; } }
+function saveWinState() {
+  if (!win || win.isDestroyed()) return;
+  try {
+    const b = win.getNormalBounds ? win.getNormalBounds() : win.getBounds();
+    fs.writeFileSync(winFile(), JSON.stringify({ x: b.x, y: b.y, width: b.width, height: b.height, max: win.isMaximized() }));
+  } catch (e) {}
+}
+let winSaveTimer = null;
+function saveWinStateDebounced() { clearTimeout(winSaveTimer); winSaveTimer = setTimeout(saveWinState, 400); }
+function visibleOnSomeDisplay(b) {
+  try {
+    const { screen } = require('electron');
+    return screen.getAllDisplays().some((d) => {
+      const wa = d.workArea;
+      return b.x < wa.x + wa.width && b.x + b.width > wa.x && b.y < wa.y + wa.height && b.y + b.height > wa.y;
+    });
+  } catch (e) { return true; }
 }
 
 function createWindow() {
-  win = new BrowserWindow({
-    width: 1180, height: 820, minWidth: 120, minHeight: 80,
-    frame: false, backgroundColor: '#03030a', title: 'SYS///SCOPE',
+  const st = loadWinState();
+  const opts = {
+    width: (st && st.width) || 1180, height: (st && st.height) || 820,
+    minWidth: 120, minHeight: 80, frame: false, backgroundColor: '#03030a', title: 'SYS///SCOPE',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false }
-  });
+  };
+  if (st && typeof st.x === 'number' && visibleOnSomeDisplay(st)) { opts.x = st.x; opts.y = st.y; }
+  win = new BrowserWindow(opts);
   win.removeMenu();
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.on('closed', () => { win = null; stopLoop(); for (const p of popouts) { if (!p.isDestroyed()) p.close(); } });
+  if (st && st.max) win.maximize();
+  win.on('moved', saveWinStateDebounced);
+  win.on('resized', saveWinStateDebounced);
+  win.on('maximize', saveWinState);
+  win.on('unmaximize', saveWinState);
+  win.on('close', saveWinState);
+  win.on('closed', () => {
+    win = null; stopLoop();
+    quitting = true; // keep the saved popout layout for next launch
+    for (const p of popouts) { if (!p.isDestroyed()) p.close(); }
+  });
   startLoop();
 }
+
+app.on('before-quit', () => { quitting = true; });
 
 ipcMain.handle('config:get', () => loadConfig());
 ipcMain.handle('config:set', (_e, cfg) => { const ok = saveConfig(cfg); startLoop(); return ok; });
@@ -125,8 +182,8 @@ ipcMain.on('win:minimize', (e) => { const w = BrowserWindow.fromWebContents(e.se
 ipcMain.on('win:maximize', (e) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w) return; w.isMaximized() ? w.unmaximize() : w.maximize(); });
 ipcMain.on('win:close', (e) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) w.close(); });
 ipcMain.on('panel:popout', (_e, cfg) => createPopout(cfg));
-ipcMain.on('popout:pin', (e, v) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) w.setAlwaysOnTop(!!v); });
+ipcMain.on('popout:pin', (e, v) => { const w = BrowserWindow.fromWebContents(e.sender); if (w) { w.setAlwaysOnTop(!!v); if (!quitting) savePopoutState(); } });
 
-app.whenReady().then(() => { attemptStartSensors(); createWindow(); initAutoUpdate(); });
+app.whenReady().then(() => { attemptStartSensors(); createWindow(); restorePopouts(); initAutoUpdate(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });

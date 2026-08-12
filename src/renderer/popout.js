@@ -42,7 +42,8 @@ function frame(ts) {
 }
 requestAnimationFrame(frame);
 
-let pinned = false;
+let pinned = (params.get('pinned') === '1');
+document.getElementById('pin').classList.toggle('on', pinned);
 document.getElementById('pin').addEventListener('click', () => {
   pinned = !pinned;
   if (window.sysscope) window.sysscope.popoutPin(pinned);
